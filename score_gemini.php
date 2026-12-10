@@ -60,6 +60,8 @@ require_once __DIR__ . '/ai_lib.php';
 $AI_CLASS = substr(trim((string)($_POST['class_code'] ?? '')), 0, 40);
 $AI_ROLL  = substr(trim((string)($_POST['roll_no'] ?? '')), 0, 40);
 $AI_PDO   = pc_ai_db();
+// passwords required: only a signed-in phone may use paid AI checks (the app keeps the phone score)
+if ($AI_PDO && pc_passwords_required($AI_PDO) && !pc_session_student($AI_PDO, $AI_CLASS, $AI_ROLL, $_POST['token'] ?? '')) pc_ai_blocked('signin_needed');
 if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL))) pc_ai_blocked($why);   // app falls back to the phone score
 $AI_SEC     = max(0, ($size - 44) / 32000);   // 16 kHz mono 16-bit WAV
 $AI_STARTED = true;                           // from here on, failures are recorded too

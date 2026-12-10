@@ -712,7 +712,7 @@
 <dialog id="idDlg">
   <div class="dlg-body">
     <h3>Who's practising?</h3>
-    <p class="sub-note">Enter your class code and roll number once. This lets your teacher see your progress. No password needed.</p>
+    <p class="sub-note">Type the class code, roll number and password from the slip your teacher gave you. You only do this once on this phone.</p>
     <div class="field">
       <label class="fl" for="idCode">Class code</label>
       <input type="text" id="idCode" placeholder="e.g. 7B" autocomplete="off" spellcheck="false">
@@ -722,8 +722,8 @@
       <input type="text" id="idRoll" placeholder="e.g. 12" autocomplete="off" inputmode="numeric">
     </div>
     <div class="field">
-      <label class="fl" for="idName">First name (optional)</label>
-      <input type="text" id="idName" placeholder="e.g. Priya" autocomplete="off">
+      <label class="fl" for="idPass">Password</label>
+      <input type="text" id="idPass" placeholder="from your slip, e.g. K7M3QP" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
     </div>
     <div class="hint" id="idHint"></div>
   </div>
@@ -1225,7 +1225,7 @@
     const mispron = (r.words||[]).filter(w=>w.errorType==="Mispronunciation").map(w=>w.word);
     const skipped = (r.words||[]).filter(w=>w.errorType==="Omission").map(w=>w.word);
     const payload={
-      class_code: stu.code, roll_no: stu.roll, name: stu.name||"",
+      class_code: stu.code, roll_no: stu.roll, name: stu.name||"", token: stu.token||"",
       phrase_idx: current.id,
       difficulty: current ? current.lvl : null,
       engine,
@@ -1243,7 +1243,7 @@
     };
     try{
       return fetch("log.php",{ method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(payload), keepalive:true }).then(r=>r.ok).catch(()=>false);
+        body:JSON.stringify(payload), keepalive:true }).then(r=>{ if(r.status===401) needSignin(); return r.ok; }).catch(()=>false);
     }catch(e){ return Promise.resolve(false); }   /* offline / blocked -> ignore */
   }
 
@@ -1292,12 +1292,13 @@
     fd.append("reference", reference);
     fd.append("language", lang);
     const stu=state.student||{};                 // for the backend's AI usage page and per-student limits
-    fd.append("class_code", stu.code||""); fd.append("roll_no", stu.roll||"");
+    fd.append("class_code", stu.code||""); fd.append("roll_no", stu.roll||""); fd.append("token", stu.token||"");
     let res;
     try{ res=await fetch(endpoint,{method:"POST",body:fd}); }
     catch(netErr){ throw new Error("Network error reaching "+endpoint+" — "+(netErr.message||netErr)); }
     const txt=await res.text(); let body=null; try{ body=txt?JSON.parse(txt):null; }catch(e){}
     if(res.status===429 && body && body.fallback){   // an AI limit from the backend: quietly use the phone score
+      if(body.reason==="signin_needed") needSignin();
       const e=new Error("AI limit"); e.quiet=true; throw e;
     }
     if(!res.ok){
@@ -1740,7 +1741,8 @@
   async function rewardsCall(body){
     const stu=state.student||{};
     const res=await fetch("rewards.php",{ method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(Object.assign({class_code:stu.code, roll_no:stu.roll}, body)) });
+      body:JSON.stringify(Object.assign({class_code:stu.code, roll_no:stu.roll, token:stu.token||""}, body)) });
+    if(res.status===401) needSignin();
     if(!res.ok) throw new Error("rewards "+res.status);
     const d=await res.json();
     if(!d || !d.ok) throw new Error("rewards");
@@ -2041,32 +2043,55 @@
     $("#setStudent").textContent = (stu.code && stu.roll)
       ? (stu.code+" · #"+stu.roll+(stu.name?" · "+stu.name:"")) : "not set";
   }
-  function openId(){
+  function openId(msg){
     const stu=state.student||{};
-    $("#idCode").value=stu.code||""; $("#idRoll").value=stu.roll||""; $("#idName").value=stu.name||"";
-    $("#idHint").textContent="";
-    if(typeof idDlg.showModal==="function") idDlg.showModal(); else idDlg.setAttribute("open","");
-    setTimeout(()=>{ try{ $("#idCode").focus(); }catch(e){} },50);
+    $("#idCode").value=stu.code||""; $("#idRoll").value=stu.roll||""; $("#idPass").value="";
+    $("#idHint").textContent=msg||"";
+    if(!idDlg.open){ if(typeof idDlg.showModal==="function") idDlg.showModal(); else idDlg.setAttribute("open",""); }
+    setTimeout(()=>{ try{ (stu.code && stu.roll ? $("#idPass") : $("#idCode")).focus(); }catch(e){} },50);
   }
-  // Is this class code + roll number on the class list (roster)? If the server can't be
-  // reached we let the student in, so practice never stops; the server still checks.
-  async function checkRoster(code, roll){
+  // The server asked this phone to sign in again (passwords switched on, or the teacher
+  // gave a new password). Ask once; practice on the phone carries on meanwhile.
+  let signinAsked=false;
+  function needSignin(){
+    if(signinAsked || idDlg.open) return;
+    signinAsked=true;
+    openId("Please type your password from the slip your teacher gave you.");
+  }
+  // Sign-in check with the server. Without a password it only checks that this phone is
+  // still signed in. If the server can't be reached we let the student in, so practice
+  // never stops; the server still checks everything it saves.
+  async function signinCall(code, roll, password, token){
     try{
       const res=await fetch("signin.php",{ method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({ class_code:code, roll_no:roll }) });
+        body:JSON.stringify({ class_code:code, roll_no:roll, password:password||"", token:token||"" }) });
       if(!res.ok) return { ok:true, offline:true };
       return await res.json();
     }catch(e){ return { ok:true, offline:true }; }
   }
   const notOnRoster=(code,roll)=>"We could not find class "+code+", roll "+roll+" on your teacher's list. Check them, or ask your teacher to add you.";
+  function signinError(r, code, roll){
+    switch(r.error){
+      case "not_on_roster":   return notOnRoster(code, roll);
+      case "password_needed": return "Please type your password. It is on the slip your teacher gave you.";
+      case "wrong_password":  return "That password is not right. Check your slip, or ask your teacher."
+                                     +(r.tries_left!=null && r.tries_left<=3 ? " "+r.tries_left+(r.tries_left===1?" try":" tries")+" left." : "");
+      case "locked":          return "Too many wrong passwords. Try again in "+(r.wait_min||10)+" minute"+((r.wait_min||10)===1?"":"s")+".";
+      case "no_password":     return "You don't have a password yet. Ask your teacher for your slip.";
+      default:                return "Could not sign in. Please try again.";
+    }
+  }
   $("#idSave").onclick=async()=>{
-    const code=$("#idCode").value.trim(), roll=$("#idRoll").value.trim(), name=$("#idName").value.trim();
+    const code=$("#idCode").value.trim(), roll=$("#idRoll").value.trim(), pass=$("#idPass").value.replace(/\s+/g,"").toUpperCase();
     if(!code || !roll){ $("#idHint").textContent="Class code and roll number are both needed."; return; }
     const btn=$("#idSave"); btn.disabled=true; $("#idHint").textContent="Checking\u2026";
-    const r=await checkRoster(code, roll); btn.disabled=false;
-    if(!r.ok){ $("#idHint").textContent=notOnRoster(code, roll); return; }
-    const realName=r.name || name;   // the name on the teacher's list wins
-    state.student={ code:r.class_code||code, roll:r.roll_no||roll, name:realName };
+    const r=await signinCall(code, roll, pass, "");
+    btn.disabled=false;
+    if(!r.ok){ $("#idHint").textContent=signinError(r, code, roll); return; }
+    if(!pass && r.required){ $("#idHint").textContent=signinError({error:"password_needed"}); return; }
+    const realName=r.name||"";   // the name comes from the teacher's list
+    state.student={ code:r.class_code||code, roll:r.roll_no||roll, name:realName, token:r.token||"" };
+    signinAsked=false;
     save(); refreshStudentLabel();
     if(idDlg.open && typeof idDlg.close==="function") idDlg.close(); else idDlg.removeAttribute("open");
     toast(realName ? "Welcome, "+realName+"!" : "Signed in as "+code+" \u00B7 #"+roll+".");
@@ -2114,10 +2139,11 @@ pause detection, and the overall score from that.`;
   refreshStudentLabel();
   if(!(state.student && state.student.code && state.student.roll)) openId();   // first run: ask who's practising
   syncAccentOptions(); refreshRewards(false);
-  // re-check a saved student against the roster (a teacher may have removed or renamed them)
+  // re-check a saved student: still on the roster, still signed in, name not changed
   if(state.student && state.student.code && state.student.roll){
-    checkRoster(state.student.code, state.student.roll).then(r=>{
-      if(!r.ok){ openId(); $("#idHint").textContent=notOnRoster(state.student.code, state.student.roll); }
+    const st0=state.student;
+    signinCall(st0.code, st0.roll, "", st0.token).then(r=>{
+      if(!r.ok){ signinAsked=true; openId(signinError(r, st0.code, st0.roll)); }
       else if(r.name && r.name!==state.student.name){ state.student.name=r.name; save(); refreshStudentLabel(); }
     });
   }

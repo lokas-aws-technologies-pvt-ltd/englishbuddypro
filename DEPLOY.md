@@ -44,8 +44,9 @@ the app simply doesn't log (practice and scoring still work).
    `$DB_PASS` (see `config.sample.php`).
 3. Deploy. The `students` and `attempts` tables are created automatically on the
    first logged attempt — nothing else to run.
-4. Students sign in once (class code + roll number) in the app; a "Change"
-   button in Settings lets them switch. No passwords are stored.
+4. Students sign in once (class code + roll number, plus a password once
+   "Passwords required" is on; see below). A "Change" button in Settings lets
+   them switch.
 
 ## Backend (admin.php): logins, overview, students
 Open `https://training.igiver.org/englishbuddypro/admin.php`.
@@ -69,6 +70,35 @@ the Students page. Students who were removed are asked to sign in again.
 
 The old shared teacher passcode no longer opens the dashboard; `teacher.php`
 now needs a login.
+
+## Student passwords (backend: Students tab)
+Every student has a 6-character password of capital letters and digits, for
+example `K7M3QP`. Confusing characters (0/O, 1/I/L, 5/S) are never used, and
+capitals don't matter when typing.
+
+- **Made automatically** when a student is added (one at a time or a pasted list).
+  Students added before this update: click **Make missing passwords** once.
+- **Download list (CSV)** opens in Excel: class, roll no, name, password.
+  **Print slips** gives one cut-out slip per student with the app address,
+  class code, roll number and password. Pick a class first to get just that
+  class. Teachers only get their own classes.
+- **New password** on a student's row makes a new one, shows it, and signs that
+  student's phone out.
+- **Passwords required** (admin only) is **OFF** after deploy, so nobody is
+  locked out. With it off, students can still sign in with class code and roll
+  number only. Hand out the slips, then turn it **ON**. Phones already signed in
+  are then asked for the password once.
+- After 5 wrong passwords in a row, that student waits 10 minutes.
+- Passwords are stored readable in the database, so the list can be downloaded
+  again at any time. A correct sign-in gives the phone a private sign-in key
+  (only its hash is stored); with passwords required, saving practice, gifts
+  and AI checks all need that key.
+- The database changes itself on first use (new `password`, `pw_fails`,
+  `pw_locked_until` columns on `students` and a `student_sessions` table).
+  Nothing to run by hand.
+
+**After deploying:** Students tab > pick class > Make missing passwords >
+Print slips (or Download list) > hand them out > turn on Passwords required.
 
 ## Sentences (backend: Sentences tab, admin only)
 The app loads its sentences from the server (`library.php`), in the order set

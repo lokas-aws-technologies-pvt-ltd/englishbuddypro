@@ -2,7 +2,7 @@
 /**
  * English Buddy - scratch-card rewards (in-app rewards only).
  * ---------------------------------------------------------------------------
- * POST JSON  { class_code, roll_no, action: "status" | "scratch", card_no? }
+ * POST JSON  { class_code, roll_no, token, action: "status" | "scratch", card_no? }
  * The status also carries the student's own progress (streak, last 7 days).
  *
  * Points and card unlocks are worked out HERE, from the attempts log.php saved,
@@ -298,6 +298,8 @@ try {
   define('PC_PRACTICE_CAP', $PS['cap']);
   define('PC_PB_RATE', $PS['pb_rate']);
   define('PC_MASTERY_BONUS', $PS['mastery_bonus']);
+
+  pc_require_student_session($pdo, $code, $roll, $d['token'] ?? '');   // passwords required: signed-in phones only
 
   $st = $pdo->prepare("SELECT id, name FROM students WHERE class_code=? AND roll_no=?");
   $st->execute([$code, $roll]);

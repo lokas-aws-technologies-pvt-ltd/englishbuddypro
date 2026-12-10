@@ -6,6 +6,9 @@
  * number or class (history moves with the student), reset progress, delete.
  * Teachers can only see and change students in their own class codes; every
  * action is checked on the server. Admins also switch "roster only" sign-in.
+ * Passwords: every student gets a 6-character password (made automatically).
+ * Download the class list as CSV or print cut-out slips; reset one password
+ * (signs that student's phones out). Admins switch "passwords required".
  * ---------------------------------------------------------------------------
  */
 require __DIR__ . '/admin_lib.php';
@@ -65,10 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       [$rows, $bad] = parse_roster($text);
       if (!$rows) { pc_flash('No students found. Put one per line: roll number, then name.', 'err'); back(); }
     }
-    $ins = $pdo->prepare("INSERT IGNORE INTO students (class_code, roll_no, name) VALUES (?,?,?)");
+    $ins = $pdo->prepare("INSERT IGNORE INTO students (class_code, roll_no, name, password) VALUES (?,?,?,?)");
     $added = 0; $dupes = [];
     foreach ($rows as [$roll, $name]) {
-      $ins->execute([$class, $roll, $name !== '' ? $name : null]);
+      $ins->execute([$class, $roll, $name !== '' ? $name : null, pc_make_password()]);
       if ($ins->rowCount()) $added++; else $dupes[] = $roll;
     }
     $msg = $added . ' student' . ($added === 1 ? '' : 's') . ' added to ' . $class . '.';
@@ -100,9 +103,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo->beginTransaction();
     $pdo->prepare("DELETE FROM attempts WHERE student_id=?")->execute([$s['id']]);
     $pdo->prepare("DELETE FROM rewards WHERE student_id=?")->execute([$s['id']]);
-    if ($do === 'delete') $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$s['id']]);
+    if ($do === 'delete') { $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$s['id']]); pc_end_sessions($pdo, $s['id']); }
     $pdo->commit();
     pc_flash($do === 'delete' ? 'Deleted ' . $label . ' and all their practice.' : 'Reset ' . $label . ': practice, points and gifts cleared.');
+    back();
+  }
+
+  if ($do === 'newpw') {
+    $s = student_for($pdo, $me, $_POST['id'] ?? 0);
+    if (!$s) { pc_flash('That student is not in your classes.', 'err'); back(); }
+    $pw = pc_make_password();
+    $pdo->prepare("UPDATE students SET password=?, pw_fails=0, pw_locked_until=NULL WHERE id=?")->execute([$pw, $s['id']]);
+    pc_end_sessions($pdo, $s['id']);
+    pc_flash('New password for ' . ($s['name'] ?: 'roll ' . $s['roll_no']) . ' (' . $s['class_code'] . ' · #' . $s['roll_no'] . '): ' . $pw . '. Their phone is signed out; they sign in again with this password.');
+    back();
+  }
+
+  if ($do === 'fillpw') {
+    $class = clean_class($_POST['back_class'] ?? '');
+    if ($class !== '' && !pc_class_ok($me, $class)) $class = '';
+    $n = pc_fill_passwords($pdo, pc_allowed_classes($me), $class);
+    pc_flash($n ? $n . ' password' . ($n === 1 ? '' : 's') . ' made. Download or print the list below.' : 'Every student already has a password.');
+    back();
+  }
+
+  if ($do === 'pwswitch' && pc_is_admin($me)) {
+    $on = !empty($_POST['on']);
+    if ($on) pc_fill_passwords($pdo);   // nobody is left without one
+    pc_set_setting($pdo, 'student_passwords', $on ? '1' : '0');
+    pc_flash($on ? 'Passwords required is ON: students sign in with class code, roll number and password. Phones already signed in are asked for the password once.'
+                 : 'Passwords required is OFF: students can sign in with class code and roll number only.');
     back();
   }
 
@@ -114,6 +144,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   back();
 }
 
+/* ------------------------------ password list: CSV download / printable slips ------------------------------ */
+if (isset($_GET['download']) || isset($_GET['print'])) {
+  $cls = trim((string)($_GET['class'] ?? ''));
+  if ($cls !== '' && !pc_class_ok($me, $cls)) $cls = '';
+  pc_fill_passwords($pdo, pc_allowed_classes($me), $cls);   // never hand out a blank
+  [$w, $p] = pc_class_where($me, 's');
+  if ($cls !== '') { $w .= ' AND s.class_code = ?'; $p[] = $cls; }
+  $st = $pdo->prepare("SELECT s.class_code, s.roll_no, s.name, s.password FROM students s WHERE $w
+                       ORDER BY s.class_code, CAST(s.roll_no AS UNSIGNED), s.roll_no");
+  $st->execute($p);
+  $rows = $st->fetchAll();
+  $fileBase = 'passwords-' . preg_replace('/[^A-Za-z0-9_-]+/', '_', $cls !== '' ? $cls : 'all-classes') . '-' . date('Y-m-d');
+
+  if (isset($_GET['download'])) {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $fileBase . '.csv"');
+    header('Cache-Control: no-store');
+    $safe = function ($v) { $v = (string)$v; return ($v !== '' && strpos('=+-@', $v[0]) !== false) ? "'" . $v : $v; };   // no spreadsheet formulas
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");   // so Excel reads names correctly
+    fputcsv($out, ['Class', 'Roll no', 'Name', 'Password']);
+    foreach ($rows as $r) fputcsv($out, [$safe($r['class_code']), $safe($r['roll_no']), $safe($r['name']), $r['password']]);
+    fclose($out);
+    exit;
+  }
+
+  // printable slips, one per student, to cut out and hand over
+  $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+  $appUrl = ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+  header('Cache-Control: no-store');
+  ?><!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= h('Password slips ' . ($cls !== '' ? $cls : '')) ?></title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;margin:16px;color:#1d2a26}
+  .bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .bar button,.bar a{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c9d3cf;background:#fff;color:#1d2a26;text-decoration:none;cursor:pointer}
+  .bar button{background:#0f766e;color:#fff;border-color:#0f766e}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0}
+  .slip{border:1px dashed #9aa8a3;padding:12px 14px;break-inside:avoid;page-break-inside:avoid}
+  .slip h3{margin:0 0 2px;font-size:15px}
+  .slip .u{font-size:12px;color:#4b5b56;word-break:break-all;margin-bottom:8px}
+  .slip table{border-collapse:collapse;font-size:14px}
+  .slip td{padding:2px 10px 2px 0}
+  .slip td:first-child{color:#4b5b56}
+  .pw{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:3px}
+  .nm{font-weight:600}
+  @media print{.bar{display:none}body{margin:8mm}}
+</style></head><body>
+<div class="bar"><button type="button" onclick="window.print()">Print</button>
+  <a href="admin_students.php<?= $cls !== '' ? '?class=' . h(rawurlencode($cls)) : '' ?>">Back to Students</a>
+  <span><?= count($rows) ?> slip<?= count($rows) === 1 ? '' : 's' ?><?= $cls !== '' ? ' · class ' . h($cls) : '' ?></span></div>
+<?php if (!$rows): ?><p>No students here yet.</p><?php endif; ?>
+<div class="grid">
+<?php foreach ($rows as $r): ?>
+  <div class="slip">
+    <h3>English Buddy - AI Powered</h3>
+    <div class="u"><?= h($appUrl) ?></div>
+    <table>
+      <tr><td>Name</td><td class="nm"><?= h($r['name'] ?: '-') ?></td></tr>
+      <tr><td>Class code</td><td class="pw"><?= h($r['class_code']) ?></td></tr>
+      <tr><td>Roll number</td><td class="pw"><?= h($r['roll_no']) ?></td></tr>
+      <tr><td>Password</td><td class="pw"><?= h($r['password']) ?></td></tr>
+    </table>
+  </div>
+<?php endforeach; ?>
+</div>
+</body></html>
+<?php
+  exit;
+}
+
 /* ------------------------------ page ------------------------------ */
 $classOptions = pc_class_options($me);
 $pickClass = trim((string)($_GET['class'] ?? ''));
@@ -122,7 +224,7 @@ $q = trim((string)($_GET['q'] ?? ''));
 [$cw, $cp] = pc_class_where($me, 's');
 if ($pickClass !== '') { $cw .= ' AND s.class_code = ?'; $cp[] = $pickClass; }
 if ($q !== '') { $cw .= ' AND (s.name LIKE ? OR s.roll_no LIKE ?)'; $cp[] = '%' . $q . '%'; $cp[] = $q . '%'; }
-$st = $pdo->prepare("SELECT s.id, s.class_code, s.roll_no, s.name, s.created_at,
+$st = $pdo->prepare("SELECT s.id, s.class_code, s.roll_no, s.name, s.password, s.created_at,
                             COUNT(a.id) AS attempts, MAX(a.created_at) AS last_at
                      FROM students s LEFT JOIN attempts a ON a.student_id = s.id
                      WHERE $cw GROUP BY s.id
@@ -131,6 +233,12 @@ $st->execute($cp);
 $list = $st->fetchAll();
 $editId = (int)($_GET['edit'] ?? 0);
 $roster = pc_roster_only($pdo);
+$pwOn = pc_passwords_required($pdo);
+[$mw, $mp] = pc_class_where($me, 's');
+if ($pickClass !== '') { $mw .= ' AND s.class_code = ?'; $mp[] = $pickClass; }
+$mst = $pdo->prepare("SELECT COUNT(*) FROM students s WHERE $mw AND (s.password IS NULL OR s.password = '')");
+$mst->execute($mp);
+$missingPw = (int)$mst->fetchColumn();
 $defaultClass = $pickClass !== '' ? $pickClass : ($classOptions[0] ?? '');
 $isAdmin = pc_is_admin($me);
 
@@ -152,6 +260,7 @@ function class_input($name, $options, $value, $isAdmin, $id) {
 
 pc_page_start('Students', 'students', $me);
 ?>
+<style>.pwc{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:1px;font-size:14px}</style>
 <datalist id="classlist"><?php foreach ($classOptions as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
 <div class="stack">
 
@@ -164,6 +273,17 @@ pc_page_start('Students', 'students', $me);
       </div>
       <form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="do" value="roster"><input type="hidden" name="on" value="<?= $roster ? '' : '1' ?>">
         <button class="btn" type="submit"><?= $roster ? 'Turn off' : 'Turn on' ?></button></form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <div style="flex:1 1 300px">
+        <b>Sign-in: passwords required</b> <span class="pill <?= $pwOn ? 'on' : '' ?>"><?= $pwOn ? 'ON' : 'OFF' ?></span>
+        <div class="hint"><?= $pwOn ? 'Students sign in with class code, roll number and their password.' : 'Students can sign in with class code and roll number only. Hand out the passwords first, then turn this on.' ?></div>
+      </div>
+      <form method="post" class="inline"<?= $pwOn ? '' : ' onsubmit="return confirm(' . h(json_encode('Turn on passwords? Every student then needs their password to sign in, and phones already signed in will ask for it once. Hand out the slips first.')) . ')"' ?>>
+        <?= pc_csrf_field() ?><input type="hidden" name="do" value="pwswitch"><input type="hidden" name="on" value="<?= $pwOn ? '' : '1' ?>">
+        <button class="btn" type="submit"><?= $pwOn ? 'Turn off' : 'Turn on' ?></button></form>
     </div>
   </div>
 <?php endif; ?>
@@ -201,6 +321,21 @@ pc_page_start('Students', 'students', $me);
   </div>
 
   <div class="card">
+    <div class="section-t">Student passwords</div>
+    <div class="hint" style="margin-bottom:10px">Each student has a 6-character password (letters and numbers; capitals don't matter when typing). New students get one automatically.
+      <?= $pickClass !== '' ? 'Showing class <b>' . h($pickClass) . '</b>.' : 'Pick a class below to get just that class.' ?></div>
+    <div class="row" style="align-items:center">
+      <?php $pq = $pickClass !== '' ? '&class=' . rawurlencode($pickClass) : ''; ?>
+      <a class="btn primary" href="admin_students.php?download=csv<?= h($pq) ?>">Download list (CSV)</a>
+      <a class="btn" href="admin_students.php?print=1<?= h($pq) ?>" target="_blank" rel="noopener">Print slips</a>
+      <?php if ($missingPw): ?>
+      <form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="do" value="fillpw"><input type="hidden" name="back_class" value="<?= h($pickClass) ?>">
+        <button class="btn" type="submit">Make missing passwords (<?= $missingPw ?>)</button></form>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <div class="card">
     <form method="get" class="row" style="margin-bottom:12px">
       <div class="f s" style="flex-basis:150px"><label class="fl" for="f_class">Class</label>
         <select id="f_class" name="class" onchange="this.form.submit()">
@@ -215,11 +350,11 @@ pc_page_start('Students', 'students', $me);
       <div class="empty"><h3>No students here yet</h3><p class="hint">Add them above, one at a time or a whole class at once.</p></div>
     <?php else: ?>
     <table class="list">
-      <thead><tr><th>Student</th><th>Class</th><th class="hideS">Readings</th><th class="hideS">Last practice</th><th></th></tr></thead>
+      <thead><tr><th>Student</th><th>Class</th><th>Password</th><th class="hideS">Readings</th><th class="hideS">Last practice</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($list as $s): ?>
         <?php if ($editId === (int)$s['id']): ?>
-        <tr><td colspan="5">
+        <tr><td colspan="6">
           <form method="post" class="row">
             <?= pc_csrf_field() ?><input type="hidden" name="do" value="edit"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
             <input type="hidden" name="back_class" value="<?= h($pickClass) ?>"><input type="hidden" name="back_q" value="<?= h($q) ?>">
@@ -234,11 +369,16 @@ pc_page_start('Students', 'students', $me);
         <tr>
           <td><b><?= h($s['name'] ?: 'Roll ' . $s['roll_no']) ?></b><div class="sub">#<?= h($s['roll_no']) ?></div></td>
           <td><?= h($s['class_code']) ?></td>
+          <td><?= $s['password'] !== null && $s['password'] !== '' ? '<code class="pwc">' . h($s['password']) . '</code>' : '<span class="pill">none yet</span>' ?></td>
           <td class="hideS num"><?= (int)$s['attempts'] ?></td>
           <td class="hideS"><?= ago_short($s['last_at']) ?></td>
           <td class="act">
             <a class="btn sm" href="admin_students.php?<?= h(http_build_query(array_filter(['class' => $pickClass, 'q' => $q, 'edit' => $s['id']]))) ?>">Edit</a>
             <?php $label = ($s['name'] ?: 'Roll ' . $s['roll_no']) . ' (' . $s['class_code'] . ' #' . $s['roll_no'] . ')'; ?>
+            <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Give ' . $label . ' a new password? The old one stops working and their phone is signed out.')) ?>)">
+              <?= pc_csrf_field() ?><input type="hidden" name="do" value="newpw"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
+              <input type="hidden" name="back_class" value="<?= h($pickClass) ?>"><input type="hidden" name="back_q" value="<?= h($q) ?>">
+              <button class="btn sm" type="submit">New password</button></form>
             <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Reset ' . $label . '? Their practice, points and gifts are cleared. This cannot be undone.')) ?>)">
               <?= pc_csrf_field() ?><input type="hidden" name="do" value="reset"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
               <input type="hidden" name="back_class" value="<?= h($pickClass) ?>"><input type="hidden" name="back_q" value="<?= h($q) ?>">

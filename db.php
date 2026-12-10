@@ -132,6 +132,98 @@ function pc_ensure_schema($pdo){
     scratched_at DATETIME NULL,
     UNIQUE KEY uniq_card (student_id, card_no)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+  // student passwords (readable, so teachers can re-download the class list) and a
+  // wrong-password counter. Added to the existing students table once.
+  if (pc_setting($pdo, 'schema_student_pw') !== '1') {
+    $have = [];
+    foreach ($pdo->query("SHOW COLUMNS FROM students") as $c) $have[$c['Field']] = true;
+    if (empty($have['password']))        $pdo->exec("ALTER TABLE students ADD COLUMN password VARCHAR(12) NULL");
+    if (empty($have['pw_fails']))        $pdo->exec("ALTER TABLE students ADD COLUMN pw_fails INT NOT NULL DEFAULT 0");
+    if (empty($have['pw_locked_until'])) $pdo->exec("ALTER TABLE students ADD COLUMN pw_locked_until DATETIME NULL");
+    pc_set_setting($pdo, 'schema_student_pw', '1');
+  }
+  // a phone's sign-in key after a correct password; only its SHA-256 is stored
+  $pdo->exec("CREATE TABLE IF NOT EXISTS student_sessions (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used  DATETIME NULL,
+    UNIQUE KEY uniq_token (token_hash),
+    KEY idx_student (student_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+/* ---------------- student passwords and phone sign-in ---------------- */
+const PC_PW_ALPHABET  = 'ABCDEFGHJKMNPQRTUVWXYZ2346789';   // no 0/O, 1/I/L, 5/S
+const PC_PW_MAX_FAILS = 5;    // wrong passwords in a row before a wait
+const PC_PW_LOCK_MIN  = 10;   // minutes to wait after that
+const PC_MAX_SESSIONS = 5;    // phones kept signed in per student (oldest dropped)
+
+/* A new 6-character password with at least one letter and one digit. */
+function pc_make_password() {
+  $a = PC_PW_ALPHABET; $n = strlen($a);
+  do {
+    $p = '';
+    for ($i = 0; $i < 6; $i++) $p .= $a[random_int(0, $n - 1)];
+  } while (!preg_match('/[A-Z]/', $p) || !preg_match('/[0-9]/', $p));
+  return $p;
+}
+/* What a student typed, tidied: capitals ignored, spaces dropped. */
+function pc_norm_password($p) { return strtoupper(preg_replace('/\s+/', '', (string)$p)); }
+
+/* Give every student without a password one. $classes: null = all, or a list of class codes. */
+function pc_fill_passwords($pdo, $classes = null, $onlyClass = '') {
+  $sql = "SELECT id FROM students WHERE (password IS NULL OR password='')"; $p = [];
+  if ($onlyClass !== '') { $sql .= " AND class_code=?"; $p[] = $onlyClass; }
+  elseif ($classes !== null) {
+    if (!$classes) return 0;
+    $sql .= " AND class_code IN (" . implode(',', array_fill(0, count($classes), '?')) . ")"; $p = array_values($classes);
+  }
+  $st = $pdo->prepare($sql); $st->execute($p);
+  $up = $pdo->prepare("UPDATE students SET password=? WHERE id=?");
+  $n = 0;
+  foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) { $up->execute([pc_make_password(), $id]); $n++; }
+  return $n;
+}
+
+/* "Passwords required" (default OFF until the class lists are handed out). */
+function pc_passwords_required($pdo) { return pc_setting($pdo, 'student_passwords', '0') === '1'; }
+
+/* A new sign-in key for this phone. Only its hash is kept; the oldest extra phones are dropped. */
+function pc_new_session($pdo, $sid) {
+  $token = bin2hex(random_bytes(24));
+  $pdo->prepare("INSERT INTO student_sessions (student_id, token_hash, last_used) VALUES (?,?,NOW())")->execute([$sid, hash('sha256', $token)]);
+  $st = $pdo->prepare("SELECT id FROM student_sessions WHERE student_id=? ORDER BY id DESC LIMIT 1000 OFFSET " . PC_MAX_SESSIONS);
+  $st->execute([$sid]);
+  $old = $st->fetchAll(PDO::FETCH_COLUMN);
+  if ($old) $pdo->prepare("DELETE FROM student_sessions WHERE id IN (" . implode(',', array_map('intval', $old)) . ")")->execute();
+  return $token;
+}
+/* Sign every phone of this student out (password reset, delete). */
+function pc_end_sessions($pdo, $sid) { $pdo->prepare("DELETE FROM student_sessions WHERE student_id=?")->execute([$sid]); }
+
+/* Is this sign-in key valid for this class code + roll number? Returns the student id or null. */
+function pc_session_student($pdo, $code, $roll, $token) {
+  $token = (string)$token;
+  if ($token === '' || !preg_match('/^[a-f0-9]{48}$/', $token)) return null;
+  $st = $pdo->prepare("SELECT s.id, ss.id AS sess, ss.last_used FROM student_sessions ss JOIN students s ON s.id = ss.student_id
+                       WHERE ss.token_hash=? AND s.class_code=? AND s.roll_no=?");
+  $st->execute([hash('sha256', $token), $code, $roll]);
+  $r = $st->fetch();
+  if (!$r) return null;
+  if (!$r['last_used'] || strtotime($r['last_used']) < time() - 3600)   // note use about once an hour
+    $pdo->prepare("UPDATE student_sessions SET last_used=NOW() WHERE id=?")->execute([$r['sess']]);
+  return (int)$r['id'];
+}
+/* For the student endpoints: with passwords required, stop here unless the phone is signed in. */
+function pc_require_student_session($pdo, $code, $roll, $token) {
+  if (!pc_passwords_required($pdo)) return;
+  if (pc_session_student($pdo, $code, $roll, $token)) return;
+  http_response_code(401);
+  echo json_encode(['error' => 'signin_needed']);
+  exit;
 }
 
 /* App-wide switches stored in app_settings. */

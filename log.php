@@ -25,6 +25,8 @@ $intOrNull = function($v){ return is_numeric($v) ? (int)$v : null; };
 try {
   require __DIR__ . '/db.php';
   $pdo = pc_pdo();
+  // passwords required: only a signed-in phone may save practice
+  pc_require_student_session($pdo, substr($code,0,40), substr($roll,0,40), $d['token'] ?? '');
 
   // roster only: the student must already be on the class roster (added in the backend)
   if (pc_roster_only($pdo)) {
