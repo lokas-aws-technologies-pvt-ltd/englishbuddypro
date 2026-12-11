@@ -429,6 +429,28 @@
   @keyframes fall{ to{ transform:translate(var(--dx),105vh) rotate(var(--rot)); opacity:.9; } }
   @media (prefers-reduced-motion: reduce){ .confetti{ display:none; } .rw-bar > i{ transition:none; } .rw-icon.ready{ animation:none; } }
 
+  /* ---------- class leaderboard ---------- */
+  #lbCard[hidden]{ display:none !important; }
+  .rw-links{ display:flex; justify-content:flex-end; gap:18px; margin:14px 0 -4px; }
+  .rw-links .rw-more{ margin:0; }
+  .lb-seg{ display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; margin:12px 0 10px; }
+  .lb-seg button{ font:inherit; font-size:13px; padding:7px 14px; border:0; background:none; color:var(--ink); cursor:pointer; }
+  .lb-seg button[aria-pressed="true"]{ background:var(--ink); color:var(--surface, #fff); }
+  .lb-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .lb-row{ display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--line-soft); border-radius:var(--r-sm); background:var(--ground); font-size:14px; }
+  .lb-rank{ flex:none; width:34px; font-family:var(--mono); font-weight:600; font-variant-numeric:tabular-nums; }
+  .lb-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-name small{ color:var(--muted); font-size:11.5px; margin-left:5px; }
+  .lb-pts{ flex:none; font-family:var(--mono); font-weight:600; font-variant-numeric:tabular-nums; }
+  .lb-md{ font-size:18px; margin-right:4px; }
+  .lb-row.r1{ background:#fdf3d2; border-color:#e8c45c; color:#1d2a26; }
+  .lb-row.r2{ background:#eef1f4; border-color:#b9c2cc; color:#1d2a26; }
+  .lb-row.r3{ background:#f8e7da; border-color:#d39c72; color:#1d2a26; }
+  .lb-row.me{ outline:2px solid var(--brand); outline-offset:-1px; font-weight:600; }
+  .lb-row .you{ font-size:11px; font-weight:700; color:var(--accent-ink, #fff); background:var(--brand); border-radius:999px; padding:1px 7px; margin-left:6px; }
+  .lb-gap{ text-align:center; color:var(--muted); font-size:13px; letter-spacing:.2em; }
+  .lb-note{ font-size:13px; color:var(--muted); margin-top:10px; line-height:1.5; }
+
   /* ---------- student progress ---------- */
   .top{ flex-wrap:wrap; row-gap:8px; }                 /* never overlap: wrap as a last resort */
   @media (max-width:440px){ .brand{ flex-direction:column; align-items:flex-start; gap:0; } .top{ gap:8px; } }
@@ -618,7 +640,21 @@
       <div class="rw-barlab"><span id="rwBarLab"></span></div>
       <button class="btn accent rw-gift" id="rwGift" type="button" hidden>&#127873; Tap to scratch your gift</button>
       <div class="rw-hint" id="rwHint"></div>
-      <button class="rw-more" id="btnMyProgress" type="button" aria-expanded="false" aria-controls="progressCard">My progress</button>
+      <div class="rw-links">
+        <button class="rw-more" id="btnLeaderboard" type="button" aria-expanded="false" aria-controls="lbCard">&#127942; Class leaderboard</button>
+        <button class="rw-more" id="btnMyProgress" type="button" aria-expanded="false" aria-controls="progressCard">My progress</button>
+      </div>
+    </section>
+
+    <!-- ============ CLASS LEADERBOARD (opened from the gift card) ============ -->
+    <section class="card" id="lbCard" hidden>
+      <div class="eyebrow"><span id="lbTitle">Class leaderboard</span></div>
+      <div class="lb-seg" role="group" aria-label="Leaderboard period">
+        <button type="button" id="lbWeek" aria-pressed="true">This week</button>
+        <button type="button" id="lbAll" aria-pressed="false">All time</button>
+      </div>
+      <ol class="lb-list" id="lbList" aria-live="polite"></ol>
+      <div class="lb-note" id="lbNote"></div>
     </section>
 
     <!-- ============ MY PROGRESS (opened from the gift card) ============ -->
@@ -1756,6 +1792,7 @@
     catch(e){ rw=null; $("#rewardsCard").hidden=true; renderStudentProgress(); return; }   // no backend / DB: hide, show session card
     if(afterAttempt) pgSel=6;                  // jump the 7-day chart back to today
     renderRewards(); renderStudentProgress(); syncAccentOptions();
+    if(lbOpen && afterAttempt) loadLeaderboard();   // new points: move up the board
     if(isMastered(state.idx)){
       if(afterAttempt) $("#btnRetry").hidden=true;                   // just mastered: move on, not again
       else if($("#result").hidden) showPhrase(nextOpen(state.idx));   // never open on a mastered sentence
@@ -1860,6 +1897,53 @@
     renderStudentProgress();
     if(pgOpen) $("#progressCard").scrollIntoView({behavior:"smooth",block:"start"});
   };
+
+  /* ---------------- class leaderboard ---------------- */
+  let lbOpen=false, lbData=null, lbPeriod="week";
+  async function loadLeaderboard(){
+    try{ lbData=await rewardsCall({action:"leaderboard"}); }
+    catch(e){ lbData=null; }
+    renderLeaderboard();
+  }
+  function renderLeaderboard(){
+    $("#lbCard").hidden=!lbOpen;
+    if(!lbOpen) return;
+    $("#lbWeek").setAttribute("aria-pressed", lbPeriod==="week"?"true":"false");
+    $("#lbAll").setAttribute("aria-pressed", lbPeriod==="all"?"true":"false");
+    const list=$("#lbList"), note=$("#lbNote"); list.innerHTML=""; note.textContent="";
+    if(!lbData){ note.textContent="The leaderboard could not be loaded. Check your internet and try again."; return; }
+    $("#lbTitle").textContent=(lbData.class? lbData.class+" ":"")+"class leaderboard";
+    const B=lbData[lbPeriod]||{rows:[],me:null}, rows=B.rows||[];
+    const SHOW=10, MED=["","\uD83E\uDD47","\uD83E\uDD48","\uD83E\uDD49"];
+    const add=r=>{
+      const li=document.createElement("li");
+      li.className="lb-row"+(r.rank<=3?" r"+r.rank:"")+(r.me?" me":"");
+      const rk=document.createElement("span"); rk.className="lb-rank"; rk.textContent="#"+r.rank;
+      const nm=document.createElement("span"); nm.className="lb-name";
+      if(r.rank<=3){ const m=document.createElement("span"); m.className="lb-md"; m.textContent=MED[r.rank]; nm.appendChild(m); }
+      nm.append(r.name);
+      const rl=document.createElement("small"); rl.textContent="#"+r.roll; nm.appendChild(rl);
+      if(r.me){ const y=document.createElement("span"); y.className="you"; y.textContent="You"; nm.appendChild(y); }
+      const pt=document.createElement("span"); pt.className="lb-pts"; pt.textContent=r.points+" pts";
+      li.append(rk,nm,pt); list.appendChild(li);
+    };
+    rows.slice(0,SHOW).forEach(add);
+    const mine=rows.findIndex(r=>r.me);
+    if(mine>=SHOW){ const g=document.createElement("li"); g.className="lb-gap"; g.textContent="\u2022 \u2022 \u2022"; list.appendChild(g); add(rows[mine]); }
+    if(!rows.length) note.textContent = lbPeriod==="week" ? "No points yet this week. Score a sentence to be the first on the board!" : "No points yet. Score a sentence to be the first on the board!";
+    else if(B.me && !B.me.rank) note.textContent = lbPeriod==="week" ? "You have no points this week yet. Score a sentence to join the board!" : "Score a sentence to join the board!";
+    else if(B.me && B.me.rank) note.textContent = "You are #"+B.me.rank+" with "+B.me.points+" points"+(lbPeriod==="week"?" this week.":".")
+      +(lbPeriod==="week"?" The weekly board starts again every Monday.":"");
+  }
+  $("#btnLeaderboard").onclick=()=>{
+    lbOpen=!lbOpen;
+    $("#btnLeaderboard").innerHTML = lbOpen ? "Hide leaderboard" : "&#127942; Class leaderboard";
+    $("#btnLeaderboard").setAttribute("aria-expanded", lbOpen?"true":"false");
+    renderLeaderboard();
+    if(lbOpen){ loadLeaderboard(); $("#lbCard").scrollIntoView({behavior:"smooth",block:"start"}); }
+  };
+  $("#lbWeek").onclick=()=>{ lbPeriod="week"; renderLeaderboard(); };
+  $("#lbAll").onclick=()=>{ lbPeriod="all"; renderLeaderboard(); };
 
   // the single most useful next step, with a button to jump straight to it
   const CAPPED="Practice points are full for today. ";

@@ -2,7 +2,8 @@
 /**
  * English Buddy - scratch-card rewards (in-app rewards only).
  * ---------------------------------------------------------------------------
- * POST JSON  { class_code, roll_no, token, action: "status" | "scratch", card_no? }
+ * POST JSON  { class_code, roll_no, token, action: "status" | "scratch" | "leaderboard", card_no? }
+ * "leaderboard": the student's own class, this week and all time (points_lib.php).
  * The status also carries the student's own progress (streak, last 7 days).
  *
  * Points and card unlocks are worked out HERE, from the attempts log.php saved,
@@ -24,6 +25,7 @@
  */
 
 header('Content-Type: application/json; charset=utf-8');
+require __DIR__ . '/points_lib.php';   // the points rules, shared with the leaderboard
 header('Cache-Control: no-store');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['error'=>'POST only']); exit; }
@@ -40,11 +42,6 @@ $action = (string)($d['action'] ?? 'status');
    Gift steps, the step after them, the daily practice cap, personal-best points and the
    mastery bonus are set in the backend (admin_gifts.php) and defined below once the
    database is open. The rest are fixed here. */
-const PC_BEST_PER_DAY    = 2;     // best N tries per sentence per day count
-const PC_MAX_PER_DAY     = 30;    // at most this many counted tries a day
-const PC_MIN_DURATION_S  = 1.0;   // shorter takes earn nothing
-const PC_MASTERY_SCORE   = 8.0;
-const PC_MASTERY_DAYS    = 2;
 const PC_PRON_MASTER_SCORE = 8.0; // AI pronunciation score that counts toward "pronunciation mastered"
 const PC_PRON_MASTER_TIMES = 2;   // ...this many times; the app then stops sending that sentence to AI
 
@@ -76,59 +73,6 @@ function pc_card_view($pdo, $key, $n) {
   }
   [$icon, $name, $desc] = pc_legacy_gift($key);
   return ['no'=>$n, 'kind'=>'gift', 'key'=>(string)$key, 'icon'=>$icon, 'name'=>$name, 'desc'=>$desc, 'image'=>null];
-}
-
-function pc_threshold($n) {
-  $s = PC_CARD_STEPS; $k = count($s);
-  return $n <= $k ? $s[$n-1] : $s[$k-1] + PC_STEP_AFTER * ($n - $k);
-}
-function pc_points_for($v) { return $v < 3 ? 1 : (int)round($v); }
-function pc_valid($r) {
-  return $r['overall'] !== null && ($r['duration_s'] === null || (float)$r['duration_s'] >= PC_MIN_DURATION_S);
-}
-
-/* Work out all points from a student's attempts (chronological). Every step is a
-   "keep the top N" choice or a cap, so adding an attempt can never lower the total. */
-function pc_compute($rows) {
-  $valid = array_values(array_filter($rows, 'pc_valid'));
-
-  // practice: best 2 per sentence per day, then best 30 per day, then the daily cap
-  $byDay = [];
-  foreach ($valid as $r) $byDay[substr($r['created_at'], 0, 10)][] = $r;
-  $practice = 0; $practiceDay = [];
-  $desc = function($a, $b){ return (float)$b['overall'] <=> (float)$a['overall']; };
-  foreach ($byDay as $day => $list) {
-    $byPh = [];
-    foreach ($list as $r) $byPh[(int)$r['phrase_idx']][] = $r;
-    $counted = [];
-    foreach ($byPh as $pl) { usort($pl, $desc); foreach (array_slice($pl, 0, PC_BEST_PER_DAY) as $r) $counted[] = $r; }
-    usort($counted, $desc);
-    $sum = 0;
-    foreach (array_slice($counted, 0, PC_MAX_PER_DAY) as $r) $sum += pc_points_for((float)$r['overall']);
-    $practiceDay[$day] = min(PC_PRACTICE_CAP, $sum);
-    $practice += $practiceDay[$day];
-  }
-
-  // improvement: personal bests and mastery
-  $best = []; $high = []; $mastered = []; $pbT = []; $mastT = []; $improve = 0;
-  foreach ($valid as $r) {
-    $p = (int)$r['phrase_idx']; $v = (float)$r['overall']; $day = substr($r['created_at'], 0, 10);
-    if (!isset($best[$p])) {
-      $best[$p] = $v;                                   // first try sets the starting point
-    } elseif ($v > $best[$p]) {
-      $g = (int)round(($v - $best[$p]) * PC_PB_RATE);
-      if ($g > 0) { $improve += $g; $pbT[] = $r['created_at']; }
-      $best[$p] = $v;
-    }
-    if ($v >= PC_MASTERY_SCORE) {
-      $high[$p][$day] = true;
-      if (count($high[$p]) >= PC_MASTERY_DAYS && !isset($mastered[$p])) {
-        $mastered[$p] = true; $improve += PC_MASTERY_BONUS; $mastT[] = $r['created_at'];
-      }
-    }
-  }
-  return ['valid'=>$valid, 'practice'=>$practice, 'practiceDay'=>$practiceDay, 'improve'=>$improve, 'total'=>$practice + $improve,
-          'best'=>$best, 'high'=>$high, 'mastered'=>$mastered, 'pbT'=>$pbT, 'mastT'=>$mastT];
 }
 
 /* The student's own progress: streak, best streak and the last 7 days. */
@@ -292,12 +236,7 @@ function pc_status($pdo, $sid, $name) {
 try {
   require __DIR__ . '/db.php';
   $pdo = pc_pdo();
-  $PS = pc_points_settings($pdo);
-  define('PC_CARD_STEPS', $PS['steps']);
-  define('PC_STEP_AFTER', $PS['after']);
-  define('PC_PRACTICE_CAP', $PS['cap']);
-  define('PC_PB_RATE', $PS['pb_rate']);
-  define('PC_MASTERY_BONUS', $PS['mastery_bonus']);
+  pc_points_init($pdo);   // points rules from the backend (points_lib.php)
 
   pc_require_student_session($pdo, $code, $roll, $d['token'] ?? '');   // passwords required: signed-in phones only
 
@@ -306,6 +245,25 @@ try {
   $stu = $st->fetch();
   $sid = $stu ? (int)$stu['id'] : null;
   $name = $stu ? (string)$stu['name'] : '';
+
+  if ($action === 'leaderboard') {
+    // this student's own class only; students with no points are not listed (they still see their own place)
+    if (!$sid) { echo json_encode(['ok'=>true, 'class'=>$code, 'week'=>['rows'=>[], 'me'=>null], 'all'=>['rows'=>[], 'me'=>null]]); exit; }
+    $cls = $pdo->prepare("SELECT class_code FROM students WHERE id=?"); $cls->execute([$sid]); $cls = (string)$cls->fetchColumn();
+    [$pts, $weekStart] = pc_class_points($pdo, $cls);
+    $board = function ($key) use ($pts, $sid) {
+      $rows = []; $me = null;
+      foreach (pc_rank(array_values($pts), $key) as $r) {
+        $isMe = $r['id'] === $sid;
+        if ($isMe) $me = ['rank'=>$r['points'] > 0 ? $r['rank'] : null, 'points'=>$r['points']];
+        if ($r['points'] <= 0) continue;
+        $rows[] = ['rank'=>$r['rank'], 'name'=>$r['name'] !== '' ? $r['name'] : 'Roll ' . $r['roll_no'], 'roll'=>$r['roll_no'], 'points'=>$r['points'], 'me'=>$isMe];
+      }
+      return ['rows'=>$rows, 'me'=>$me];
+    };
+    echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all')]);
+    exit;
+  }
 
   if ($action === 'scratch') {
     $no = (int)($d['card_no'] ?? 0);

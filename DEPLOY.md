@@ -100,6 +100,30 @@ capitals don't matter when typing.
 **After deploying:** Students tab > pick class > Make missing passwords >
 Print slips (or Download list) > hand them out > turn on Passwords required.
 
+## Class leaderboards
+Points are the same as the students' gift bar (practice, personal bests and
+mastery), worked out on the server in `points_lib.php`. Two boards per class:
+
+- **This week:** points earned since Monday. It starts again every Monday, so
+  everyone has a fresh chance at the top 3.
+- **All time:** the full gift-bar total.
+
+Top 3 get 🥇 🥈 🥉 and gold, silver and bronze rows. Equal points share a rank
+(e.g. 1, 2, 2, 4).
+
+- **Students (app):** "Class leaderboard" link on the gift card, closed by
+  default. A student sees only their own class (the server takes the class from
+  their sign-in). Shows the top 10 with name and roll number; students with no
+  points are left out. Their own row says "You", and if they are below the top
+  10 it is shown underneath. With passwords required, only signed-in phones can
+  see it.
+- **Backend (Leaderboard tab):** teachers see their own classes, the admin any
+  class. Every student is listed, with "not started" for those with no points.
+  **Full screen (projector)** opens a big view for the class (students with
+  points only, refreshes every minute).
+- Nothing to set up. New files: `points_lib.php`, `admin_leaderboard.php`
+  (both in `.cpanel.yml`).
+
 ## Sentences (backend: Sentences tab, admin only)
 The app loads its sentences from the server (`library.php`), in the order set
 here. The first time, the original 25 are loaded with their existing audio.
