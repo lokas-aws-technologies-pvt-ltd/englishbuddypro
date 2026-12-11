@@ -177,7 +177,7 @@ pc_page_start('Gifts & points', 'gifts', $me);
 
   <div class="card" id="gifts">
     <div class="section-t">Gifts · card 1 gets gift 1, card 2 gets gift 2, and so on; after the last one it repeats</div>
-    <table class="list">
+    <table class="list cards">
       <thead><tr><th>Gift</th><th class="hideS">Unlocks at</th><th class="hideS">Won</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($gifts as $i => $g): $n = $i + 1; ?>

@@ -101,7 +101,7 @@ pc_page_start($isAdmin ? 'Logins' : 'My account', 'users', $me);
 <?php if ($isAdmin): ?>
   <div class="card">
     <div class="section-t">Logins</div>
-    <table class="list">
+    <table class="list cards">
       <thead><tr><th>Login</th><th>Role</th><th>Classes</th><th class="hideS">Last sign-in</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($staff as $u): ?>
@@ -119,7 +119,7 @@ pc_page_start($isAdmin ? 'Logins' : 'My account', 'users', $me);
         <tr>
           <td><b><?= h($u['name'] ?: $u['username']) ?></b><div class="sub"><?= h($u['username']) ?><?= (int)$u['id'] === (int)$me['id'] ? ' · you' : '' ?></div></td>
           <td><span class="pill <?= $u['role'] === 'admin' ? 'brand' : '' ?>"><?= $u['role'] === 'admin' ? 'Admin' : 'Teacher' ?></span></td>
-          <td><?= $u['role'] === 'admin' ? '<span class="hint">all classes</span>' : ($u['classes'] ? h($u['classes']) : '<span class="hint">none yet</span>') ?></td>
+          <td data-l="Classes"><?= $u['role'] === 'admin' ? '<span class="hint">all classes</span>' : ($u['classes'] ? h($u['classes']) : '<span class="hint">none yet</span>') ?></td>
           <td class="hideS"><?= $u['last_login'] ? h(date('j M, g:i a', strtotime($u['last_login']))) : '<span class="hint">never</span>' ?></td>
           <td class="act">
             <a class="btn sm" href="admin_users.php?edit=<?= (int)$u['id'] ?>">Edit</a>

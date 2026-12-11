@@ -71,6 +71,12 @@ the Students page. Students who were removed are asked to sign in again.
 The old shared teacher passcode no longer opens the dashboard; `teacher.php`
 now needs a login.
 
+## Backend on phones
+The backend fits phone screens (tested at 360 and 390 px wide): all tabs show
+as buttons on two rows, forms stack, Students, Logins, Gifts and Sentences
+rows turn into cards with big buttons underneath, and nothing scrolls sideways.
+Computers look the same as before.
+
 ## Backend: Keep me signed in (60 days)
 The backend sign-in page has a **"Keep me signed in on this device for 60
 days"** box. Ticked, that phone or computer stays signed in for 60 days, even

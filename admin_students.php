@@ -349,7 +349,7 @@ pc_page_start('Students', 'students', $me);
     <?php if (!$list): ?>
       <div class="empty"><h3>No students here yet</h3><p class="hint">Add them above, one at a time or a whole class at once.</p></div>
     <?php else: ?>
-    <table class="list">
+    <table class="list cards">
       <thead><tr><th>Student</th><th>Class</th><th>Password</th><th class="hideS">Readings</th><th class="hideS">Last practice</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($list as $s): ?>
@@ -368,8 +368,8 @@ pc_page_start('Students', 'students', $me);
         <?php else: ?>
         <tr>
           <td><b><?= h($s['name'] ?: 'Roll ' . $s['roll_no']) ?></b><div class="sub">#<?= h($s['roll_no']) ?></div></td>
-          <td><?= h($s['class_code']) ?></td>
-          <td><?= $s['password'] !== null && $s['password'] !== '' ? '<code class="pwc">' . h($s['password']) . '</code>' : '<span class="pill">none yet</span>' ?></td>
+          <td data-l="Class"><?= h($s['class_code']) ?></td>
+          <td data-l="Password"><?= $s['password'] !== null && $s['password'] !== '' ? '<code class="pwc">' . h($s['password']) . '</code>' : '<span class="pill">none yet</span>' ?></td>
           <td class="hideS num"><?= (int)$s['attempts'] ?></td>
           <td class="hideS"><?= ago_short($s['last_at']) ?></td>
           <td class="act">

@@ -170,6 +170,7 @@ pc_page_start('Sentences', 'sentences', $me);
   .lvl.Easy{ color:var(--good); } .lvl.Medium{ color:var(--warn); } .lvl.Hard{ color:var(--crit); }
   .snum{ font-family:var(--mono); font-size:12px; color:var(--dim); white-space:nowrap; }
   audio.mini{ height:30px; width:150px; vertical-align:middle; }
+  @media (max-width:640px){ .stext{ font-size:15px; } }
 </style>
 <div class="stack">
   <div class="card">
@@ -186,7 +187,7 @@ pc_page_start('Sentences', 'sentences', $me);
   </div>
 
   <div class="card">
-    <table class="list">
+    <table class="list cards">
       <thead><tr><th>Sentence</th><th class="hideS">Voice</th><th class="hideS">Readings</th><th></th></tr></thead>
       <tbody>
       <?php $i = 0; $n = count($active); foreach ($active as $id => $r): $i++; ?>
