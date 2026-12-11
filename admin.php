@@ -10,6 +10,7 @@
 require __DIR__ . '/admin_lib.php';
 
 if (isset($_GET['logout'])) {
+  try { pc_remember_forget(); } catch (Throwable $e) { /* database down: still sign out */ }
   $_SESSION = [];
   session_destroy();
   pc_redirect('admin.php');
@@ -59,6 +60,7 @@ if (!$dberr && $_SERVER['REQUEST_METHOD'] === 'POST') {
       session_regenerate_id(true);
       $_SESSION['staff_id'] = (int)$row['id']; $_SESSION['fails'] = 0;
       $pdo->prepare("UPDATE staff SET last_login=NOW() WHERE id=?")->execute([$row['id']]);
+      if (!empty($_POST['remember'])) pc_remember_issue($row['id']);
       pc_redirect('teacher.php');
     }
     $_SESSION['fails']++;
@@ -92,6 +94,9 @@ pc_page_start($staffCount === 0 ? 'Set up' : 'Sign in', '');
     <?= pc_csrf_field() ?>
     <div class="field"><label class="fl" for="username">Username</label><input type="text" id="username" name="username" required autocomplete="username" autofocus value="<?= h($_POST['username'] ?? '') ?>"></div>
     <div class="field"><label class="fl" for="password">Password</label><input type="password" id="password" name="password" required autocomplete="current-password"></div>
+    <div class="field"><label style="display:flex;gap:9px;align-items:flex-start;font-size:14px;cursor:pointer">
+      <input type="checkbox" name="remember" value="1" style="width:18px;height:18px;margin-top:1px;flex:none"<?= !empty($_POST['remember']) ? ' checked' : '' ?>>
+      <span>Keep me signed in on this device for 60 days<br><span class="hint">Only on your own phone or computer, never on a shared one.</span></span></label></div>
     <?php if ($err): ?><div class="err"><?= h($err) ?></div><?php endif; ?>
     <div class="field"><button class="btn primary" type="submit">Sign in</button></div>
   </form>

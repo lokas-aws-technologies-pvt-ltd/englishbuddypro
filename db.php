@@ -143,6 +143,19 @@ function pc_ensure_schema($pdo){
     if (empty($have['pw_locked_until'])) $pdo->exec("ALTER TABLE students ADD COLUMN pw_locked_until DATETIME NULL");
     pc_set_setting($pdo, 'schema_student_pw', '1');
   }
+  // backend "Keep me signed in" (60 days): one row per device; only the SHA-256 of the key is stored
+  $pdo->exec("CREATE TABLE IF NOT EXISTS staff_remember (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id   INT NOT NULL,
+    selector   CHAR(24) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used  DATETIME NULL,
+    UNIQUE KEY uniq_selector (selector),
+    KEY idx_staff (staff_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
   // a phone's sign-in key after a correct password; only its SHA-256 is stored
   $pdo->exec("CREATE TABLE IF NOT EXISTS student_sessions (
     id         INT AUTO_INCREMENT PRIMARY KEY,

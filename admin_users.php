@@ -40,7 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!password_verify((string)$_POST['current'], (string)$st->fetchColumn())) pc_flash('Your current password is not right.', 'err');
     elseif (strlen($p1) < 8) pc_flash('New password must be at least 8 characters.', 'err');
     elseif ($p1 !== $p2) pc_flash('The two new passwords do not match.', 'err');
-    else { $pdo->prepare("UPDATE staff SET pass_hash=? WHERE id=?")->execute([password_hash($p1, PASSWORD_DEFAULT), $me['id']]); pc_flash('Your password is changed.'); }
+    else { $pdo->prepare("UPDATE staff SET pass_hash=? WHERE id=?")->execute([password_hash($p1, PASSWORD_DEFAULT), $me['id']]);
+           pc_remember_end_all($me['id'], true);   // other remembered devices must sign in with the new password
+           pc_flash('Your password is changed. Other devices that were kept signed in are signed out.'); }
     pc_redirect('admin_users.php');
   }
 
@@ -74,11 +76,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   } elseif ($do === 'reset') {
     $pass = temp_password();
     $pdo->prepare("UPDATE staff SET pass_hash=? WHERE id=?")->execute([password_hash($pass, PASSWORD_DEFAULT), $id]);
-    pc_flash('New password for ' . $u['username'] . ': ' . $pass . ' (share it privately).');
+    pc_remember_end_all($id);   // their kept-signed-in devices are signed out
+    pc_flash('New password for ' . $u['username'] . ': ' . $pass . ' (share it privately). Their devices are signed out.');
   } elseif ($do === 'delete') {
     if ($id === (int)$me['id']) pc_flash('You cannot remove your own login.', 'err');
     elseif ($u['role'] === 'admin' && admin_count($pdo) <= 1) pc_flash('Keep at least one admin.', 'err');
-    else { $pdo->prepare("DELETE FROM staff_classes WHERE staff_id=?")->execute([$id]); $pdo->prepare("DELETE FROM staff WHERE id=?")->execute([$id]); pc_flash('Removed ' . $u['username'] . '. Their students are not affected.'); }
+    else { $pdo->prepare("DELETE FROM staff_classes WHERE staff_id=?")->execute([$id]); $pdo->prepare("DELETE FROM staff WHERE id=?")->execute([$id]); pc_remember_end_all($id); pc_flash('Removed ' . $u['username'] . '. Their students are not affected.'); }
   }
   pc_redirect('admin_users.php');
 }

@@ -5,7 +5,10 @@
  * Roles
  *   admin   : sees and manages everything (all classes, logins, settings).
  *   teacher : sees and manages only the class codes assigned to them.
- * Passwords are stored as hashes (password_hash). Every form that changes
+ * Passwords are stored as hashes (password_hash). "Keep me signed in" keeps a
+ * device signed in for 60 days (a random key in a cookie; only its hash is
+ * stored). Changing or resetting a password, or removing a login, signs those
+ * devices out. Every form that changes
  * something carries a CSRF token. Every page re-reads the logged-in user from
  * the database, so a role or class change applies at once.
  * ---------------------------------------------------------------------------
@@ -30,11 +33,55 @@ function pc_db() {
   return $pdo;
 }
 
+/* ---------------- "Keep me signed in" (60 days) ---------------- */
+const PC_REMEMBER_DAYS   = 60;
+const PC_REMEMBER_COOKIE = 'ebkeep';
+function pc_remember_cookie($value, $expires) {
+  setcookie(PC_REMEMBER_COOKIE, $value, ['expires' => $expires, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+}
+/* After a sign-in with the box ticked: remember this device. */
+function pc_remember_issue($staffId) {
+  $pdo = pc_db();
+  $pdo->exec("DELETE FROM staff_remember WHERE expires_at < NOW()");
+  $sel = bin2hex(random_bytes(12)); $key = bin2hex(random_bytes(32));
+  $pdo->prepare("INSERT INTO staff_remember (staff_id, selector, token_hash, expires_at) VALUES (?,?,?, NOW() + INTERVAL " . PC_REMEMBER_DAYS . " DAY)")
+      ->execute([(int)$staffId, $sel, hash('sha256', $key)]);
+  pc_remember_cookie($sel . ':' . $key, time() + PC_REMEMBER_DAYS * 86400);
+}
+/* This device's remembered row, if its cookie is valid: [id, staff_id, selector] or null. */
+function pc_remember_row() {
+  $c = (string)($_COOKIE[PC_REMEMBER_COOKIE] ?? '');
+  if (!preg_match('/^([a-f0-9]{24}):([a-f0-9]{64})$/', $c, $m)) return null;
+  $st = pc_db()->prepare("SELECT id, staff_id, selector, token_hash FROM staff_remember WHERE selector=? AND expires_at > NOW()");
+  $st->execute([$m[1]]);
+  $r = $st->fetch();
+  return ($r && hash_equals($r['token_hash'], hash('sha256', $m[2]))) ? $r : null;
+}
+/* Sign out: forget this device. */
+function pc_remember_forget() {
+  if ($r = pc_remember_row()) pc_db()->prepare("DELETE FROM staff_remember WHERE id=?")->execute([$r['id']]);
+  if (isset($_COOKIE[PC_REMEMBER_COOKIE])) pc_remember_cookie('', time() - 3600);
+}
+/* Password changed/reset or login removed: sign out every remembered device (optionally keep this one). */
+function pc_remember_end_all($staffId, $keepThisDevice = false) {
+  $keep = $keepThisDevice ? pc_remember_row() : null;
+  if ($keep && (int)$keep['staff_id'] === (int)$staffId)
+    pc_db()->prepare("DELETE FROM staff_remember WHERE staff_id=? AND id<>?")->execute([(int)$staffId, $keep['id']]);
+  else
+    pc_db()->prepare("DELETE FROM staff_remember WHERE staff_id=?")->execute([(int)$staffId]);
+}
+
 /* ---------------- who is logged in ---------------- */
 function pc_me() {
   static $me = false;
   if ($me !== false) return $me;
   $me = null;
+  if (empty($_SESSION['staff_id']) && ($r = pc_remember_row())) {   // a remembered device: sign in again quietly
+    session_regenerate_id(true);
+    $_SESSION['staff_id'] = (int)$r['staff_id'];
+    pc_db()->prepare("UPDATE staff_remember SET last_used=NOW() WHERE id=?")->execute([$r['id']]);
+  }
   if (empty($_SESSION['staff_id'])) return null;
   $st = pc_db()->prepare("SELECT id, username, name, role FROM staff WHERE id=?");
   $st->execute([(int)$_SESSION['staff_id']]);

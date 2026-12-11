@@ -71,6 +71,20 @@ the Students page. Students who were removed are asked to sign in again.
 The old shared teacher passcode no longer opens the dashboard; `teacher.php`
 now needs a login.
 
+## Backend: Keep me signed in (60 days)
+The backend sign-in page has a **"Keep me signed in on this device for 60
+days"** box. Ticked, that phone or computer stays signed in for 60 days, even
+after closing the browser. Unticked, the sign-in ends when the browser closes
+or after a while with nothing clicked (the server's session timeout).
+
+- Tick it only on your own device, never on a shared college computer.
+- **Sign out** forgets that device straight away.
+- Changing your own password signs out your other kept devices (not the one
+  you are using). An admin resetting someone's password, or removing their
+  login, signs out all their devices.
+- The cookie holds a random key; only its hash is stored (`staff_remember`
+  table, created automatically). Nothing to set up.
+
 ## Student passwords (backend: Students tab)
 Every student has a 6-character password of capital letters and digits, for
 example `K7M3QP`. Confusing characters (0/O, 1/I/L, 5/S) are never used, and
