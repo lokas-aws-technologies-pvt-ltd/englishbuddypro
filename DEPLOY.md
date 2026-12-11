@@ -71,6 +71,16 @@ the Students page. Students who were removed are asked to sign in again.
 The old shared teacher passcode no longer opens the dashboard; `teacher.php`
 now needs a login.
 
+## India time
+The app runs on India time (IST, UTC+5:30) whatever time zone the GoDaddy server
+uses. Days, streaks, the daily practice-point limit, the weekly leaderboard
+(Monday 12:00 am) and the monthly AI limit (the 1st) all switch over at midnight
+in India. Times shown in the backend are India time.
+
+The first visit after deploying this moves the times already saved (practice,
+sign-ins, gifts, AI checks) from the server's time zone to India time, once
+(flag `tz_india` in `app_settings`). Nothing to do by hand.
+
 ## Backend on phones
 The backend fits phone screens (tested at 360 and 390 px wide): all tabs show
 as buttons on two rows, forms stack, Students, Logins, Gifts and Sentences

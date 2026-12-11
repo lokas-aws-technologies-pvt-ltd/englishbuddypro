@@ -10,6 +10,13 @@
  *   $DB_PASS = 'the-db-password';
  */
 
+/* India time (IST, UTC+5:30) everywhere: days, streaks, the weekly leaderboard (Monday)
+   and the monthly AI limit all switch over at midnight in India, whatever time zone the
+   hosting server uses. */
+const PC_TZ_NAME   = 'Asia/Kolkata';
+const PC_TZ_OFFSET = '+05:30';
+date_default_timezone_set(PC_TZ_NAME);
+
 function pc_pdo(){
   $DB_HOST='localhost'; $DB_NAME=''; $DB_USER=''; $DB_PASS='';
   if (is_file(__DIR__.'/config.php')) require __DIR__.'/config.php';
@@ -20,8 +27,41 @@ function pc_pdo(){
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     PDO::ATTR_EMULATE_PREPARES   => false,
   ]);
+  // the database's own clock before switching (minutes from UTC), for the one-time move below
+  $serverOffsetMin = (int)$pdo->query("SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW())")->fetchColumn();
+  $pdo->exec("SET time_zone = '" . PC_TZ_OFFSET . "'");
   pc_ensure_schema($pdo);
+  pc_move_to_india_time($pdo, $serverOffsetMin);
   return $pdo;
+}
+
+/* Once: times saved before the switch were in the server's time zone; shift them to India
+   time so history, streaks and "last practice" stay right. Runs one time only (flag in
+   app_settings), under a lock so two visitors can't both do it. */
+function pc_move_to_india_time($pdo, $serverOffsetMin) {
+  if (pc_setting($pdo, 'tz_india') === '1') return;
+  if (!(int)$pdo->query("SELECT GET_LOCK('eb_tz_move', 20)")->fetchColumn()) return;   // try again next request
+  try {
+    if (pc_setting($pdo, 'tz_india') === '1') return;
+    $shift = 330 - $serverOffsetMin;                     // IST is UTC + 330 minutes
+    $pdo->beginTransaction();
+    if ($shift !== 0) {
+      $cols = $pdo->query("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS
+                           WHERE TABLE_SCHEMA = DATABASE() AND DATA_TYPE = 'datetime'")->fetchAll();
+      foreach ($cols as $c) {
+        $t = str_replace('`', '', $c['TABLE_NAME']); $col = str_replace('`', '', $c['COLUMN_NAME']);
+        $pdo->exec("UPDATE `$t` SET `$col` = `$col` + INTERVAL $shift MINUTE WHERE `$col` IS NOT NULL");
+      }
+    }
+    pc_set_setting($pdo, 'tz_india', '1');
+    pc_set_setting($pdo, 'tz_india_shift_min', (string)$shift);   // for the record
+    $pdo->commit();
+  } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    throw $e;
+  } finally {
+    $pdo->query("SELECT RELEASE_LOCK('eb_tz_move')");
+  }
 }
 
 function pc_ensure_schema($pdo){
