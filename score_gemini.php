@@ -133,7 +133,14 @@ $AI_HTTP = $status;
 $cerr = curl_error($ch);
 curl_close($ch);
 
-if ($resp === false) fail(502,'Could not reach Gemini: '.$cerr);
+// Could not reach Google at all (address lookup, connection or time-out failed): record it, rest
+// Gemini for a minute and give the student the quiet phone score. An engine test shows the error.
+if ($resp === false) {
+  if ($AI_TEST) fail(502,'Could not reach Gemini: '.$cerr);
+  pc_ai_log($AI_PDO, 'gemini', $AI_CLASS, $AI_ROLL, false, 0, $AI_SEC, null, null, 'Could not reach Gemini, resting 1 min: '.$cerr);
+  pc_ai_provider_pause($AI_PDO, 'gemini', 60);
+  pc_ai_blocked('provider_unreachable');
+}
 $data = json_decode($resp, true);
 if (!is_array($data)) fail(502,'Gemini sent a non-JSON response.');
 if ($status !== 200) {

@@ -19,6 +19,7 @@ discussion that followed. This file is not deployed to the live site.
 | After a provider says "too many": that engine rests (Google: its retry time, max 6 h; Azure: about 1 min) | Done |
 | Google vs Azure card (checks, failed, cost, last successful check per engine) | Done |
 | Monthly limit counts both engines together | Done |
+| Server cannot reach Google or Azure (address lookup, connection, time-out): quiet phone score, engine rests 1 min | Done (12 Dec 2026, after "Could not resolve host" errors for Azure on the live server) |
 | Developer tab: system health, AI call log (HTTP code, time taken), engine test buttons (Google, Azure), settings | Done (12 Dec 2026). Engine tests use no student audio and end a rest when they pass |
 
 **Known gaps in the live code** (Phase 1 fixes them):

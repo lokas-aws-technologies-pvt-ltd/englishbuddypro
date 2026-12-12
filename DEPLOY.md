@@ -248,6 +248,11 @@ Azure checks are estimated at $1.30 per hour of audio.
   about a minute for Azure, so it doesn't keep asking. The page shows
   "Resting until …" and lists it under failed checks. Switching engine ends
   any rest on the engine you switch to.
+- **When the server cannot reach Google or Azure at all** (address not found,
+  connection or time-out failed, e.g. "Could not resolve host"), students also
+  get the quiet phone score. That engine rests for 1 minute, and the Developer
+  tab's AI call log shows the error and how long the server waited. An engine
+  test on the Developer tab still shows the error in full.
 - The monthly limit counts both engines together.
 - **Google vs Azure** card: checks, failed checks and cost for each engine,
   today and this month, plus each engine's last successful check (the quickest

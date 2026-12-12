@@ -130,7 +130,14 @@ $AI_HTTP = $status;
 $cerr   = curl_error($ch);
 curl_close($ch);
 
-if ($body === false)  fail(502, 'Could not reach Azure: ' . $cerr);
+// Could not reach Azure at all (address lookup, connection or time-out failed): record it, rest
+// Azure for a minute and give the student the quiet phone score. An engine test shows the error.
+if ($body === false) {
+    if ($AI_TEST) fail(502, 'Could not reach Azure: ' . $cerr);
+    pc_ai_log($AI_PDO, 'azure', $AI_CLASS, $AI_ROLL, false, 0, $AI_SEC, null, null, 'Could not reach Azure, resting 1 min: ' . $cerr);
+    pc_ai_provider_pause($AI_PDO, 'azure', 60);
+    pc_ai_blocked('provider_unreachable');
+}
 $snippet = substr((string)$body, 0, 400);
 if ($status === 401 || $status === 403) fail(502, "Azure rejected the key or region (HTTP {$status}). Region used: {$AZURE_REGION}. Azure said: {$snippet}");
 // Azure's own limit (too many at once, or the free tier used up): record it for the AI usage
