@@ -57,7 +57,12 @@ Open `https://training.igiver.org/englishbuddypro/admin.php`.
 2. **Students** (built for phones): pick a class (a teacher with one class
    goes straight to it; the last class picked is remembered), type in
    **Find** (name or roll number), and tap a student's tile to open their
-   page. Name, roll and class are changed there (history moves with the
+   page. Tiles are colour coded from the last 7 days (today and the 6 days
+   before), with days practised and average score on each tile:
+   **green** = practised on 3+ days and average 6.5+; **red** = no reading
+   in 7 days, or average below 5; **amber** = in between; **grey** = never
+   started. A legend shows how many are in each colour. (The three numbers
+   are at the top of `admin_students.php`.) Name, roll and class are changed there (history moves with the
    student). **Reset progress** and **Delete** are on the student page,
    admin only.
    **Student admin:** the admin adds students one at a time, or pastes /
@@ -285,7 +290,9 @@ only):
 6. Words to practise (most often mispronounced or skipped).
 7. Gift cards won, points to the next card, weekly wins with the
    "Mark rewarded" tick.
-8. Recent readings (50, or "Show all") and a CSV download of every reading.
+8. Readings: the last 5, or pick a date (with Previous day / Next day /
+   Latest) to see every reading of that day. Download readings (CSV) gives
+   every reading.
 9. Actions: new password, unlock, sign out of all phones, print this
    student's slip, change name / roll / class. Admin only: **Reset progress**
    (clears practice, points and gifts) and **Delete student**, each with a

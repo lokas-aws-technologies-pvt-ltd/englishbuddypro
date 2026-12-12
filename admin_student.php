@@ -9,7 +9,7 @@
  *  3 last 30 days chart     4 skills (last 7 days vs all time)
  *  5 sentences              6 words to practise
  *  7 gifts and weekly wins (with the Rewarded tick)
- *  8 recent readings (CSV of all)     9 actions     10 private staff notes
+ *  8 last 5 readings, or all of one day (CSV of all)     9 actions     10 private staff notes
  * Points use the same rules as the gift bar and leaderboard (points_lib.php).
  * ---------------------------------------------------------------------------
  */
@@ -20,7 +20,7 @@ $pdo = pc_db();
 pc_points_init($pdo);
 
 const STU_ROLL_RE = '/^[A-Za-z0-9._\/-]{1,40}$/';
-const STU_RECENT  = 50;
+const STU_RECENT  = 5;
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $st = $pdo->prepare("SELECT * FROM students WHERE id=?");
@@ -208,8 +208,18 @@ if (($_GET['download'] ?? '') === 'csv') {
   exit;
 }
 
-$showAll = !empty($_GET['all']);
-$recent = array_slice(array_reverse($rows), 0, $showAll ? 2000 : STU_RECENT);
+/* Readings: the last 5, or every reading on one day (?day=YYYY-MM-DD) */
+$today = date('Y-m-d');
+$day = (string)($_GET['day'] ?? '');
+if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $dm) || !checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1]) || $day > $today) $day = '';
+if ($day !== '') {
+  $recent = array_values(array_filter(array_reverse($rows), function ($r) use ($day) { return substr($r['created_at'], 0, 10) === $day; }));
+  $dayPrev = date('Y-m-d', strtotime($day . ' -1 day'));
+  $dayNext = date('Y-m-d', strtotime($day . ' +1 day'));
+} else {
+  $recent = array_slice(array_reverse($rows), 0, STU_RECENT);
+}
+$dayUrl = function ($d) use ($self) { return $self . ($d !== '' ? '&day=' . $d : '') . '#readings'; };
 $f1 = function ($v) { return $v === null ? '–' : number_format((float)$v, 1); };
 $when = function ($ts) { return $ts ? date('j M Y, g:i a', strtotime($ts)) : '–'; };
 $classOptions = pc_class_options($me);
@@ -373,9 +383,17 @@ pc_page_start($label, 'students', $me);
   </div>
 
   <!-- 8. recent readings -->
-  <div class="card">
-    <div class="section-t"><?= $showAll ? 'All readings' : 'Recent readings' ?> · <?= number_format($nAll) ?> in total</div>
+  <div class="card" id="readings">
+    <div class="section-t"><?= $day !== '' ? 'Readings on ' . h(date('D j M Y', strtotime($day))) . ' · ' . count($recent) : 'Last ' . min(STU_RECENT, $nAll) . ' readings' ?> · <?= number_format($nAll) ?> in total</div>
     <?php if (!$rows): ?><p class="hint">No readings yet.</p><?php else: ?>
+    <form method="get" action="admin_student.php#readings" class="acts" style="align-items:center;margin-bottom:12px">
+      <input type="hidden" name="id" value="<?= $id ?>">
+      <?php if ($day !== ''): ?><a class="btn sm" href="<?= h($dayUrl($dayPrev)) ?>">← Previous day</a><?php endif; ?>
+      <input type="date" name="day" value="<?= h($day) ?>" max="<?= h($today) ?>" aria-label="Date" style="width:auto">
+      <button class="btn sm" type="submit">Show day</button>
+      <?php if ($day !== ''): ?><?php if ($dayNext <= $today): ?><a class="btn sm" href="<?= h($dayUrl($dayNext)) ?>">Next day →</a><?php endif; ?><a class="btn sm" href="<?= h($dayUrl('')) ?>">Latest</a><?php endif; ?>
+    </form>
+    <?php if (!$recent): ?><p class="hint">No readings on this day.</p><?php else: ?>
     <table class="list cards"><thead><tr><th>When</th><th>Sentence</th><th class="num">Score</th><th>Checked by</th><th class="num">Conf.</th><th class="num">Flow</th><th class="num">Pron.</th><th class="num">Compl.</th><th>Flagged words</th></tr></thead><tbody>
       <?php foreach ($recent as $r): $mis = $r['mispronounced'] ? (json_decode($r['mispronounced'], true) ?: []) : []; $sk = $r['skipped'] ? (json_decode($r['skipped'], true) ?: []) : []; ?>
         <tr><td class="num"><b><?= h(date('j M, g:i a', strtotime($r['created_at']))) ?></b></td>
@@ -389,8 +407,8 @@ pc_page_start($label, 'students', $me);
             <td data-l="Words"><?= h(implode(', ', array_merge($mis, array_map(function ($x) { return $x . ' (skipped)'; }, $sk)))) ?: '–' ?></td></tr>
       <?php endforeach; ?>
     </tbody></table>
+    <?php endif; ?>
     <p style="margin-top:12px" class="acts">
-      <?php if (!$showAll && $nAll > STU_RECENT): ?><a class="btn sm" href="<?= h($self) ?>&amp;all=1">Show all <?= number_format($nAll) ?></a><?php endif; ?>
       <a class="btn sm" href="<?= h($self) ?>&amp;download=csv">Download readings (CSV)</a>
     </p>
     <?php endif; ?>
