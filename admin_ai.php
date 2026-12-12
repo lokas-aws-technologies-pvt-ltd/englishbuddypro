@@ -7,7 +7,7 @@
  * every check: AI on/off, a monthly spending limit, and an optional number of
  * checks per student per day. When a limit is reached, students quietly get
  * their free phone score instead (no error).
- * Costs are estimates from the AI's own usage counts; your Google bill is the
+ * Costs are estimates from the AI's own usage counts; your Google or Azure bill is the
  * final word.
  * ---------------------------------------------------------------------------
  */
@@ -17,6 +17,7 @@ $me  = pc_require_admin();
 $pdo = pc_db();
 const INR_PER_USD = 88;   // approximate, for a rough rupee figure only
 
+$S0 = pc_ai_settings($pdo);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   pc_csrf_check();
   $limit = trim((string)($_POST['monthly_limit'] ?? ''));
@@ -25,6 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   elseif (!ctype_digit($daily) || (int)$daily > 500) pc_flash('Checks per student per day: a whole number from 0 to 500 (0 = no limit).', 'err');
   else {
     pc_set_setting($pdo, 'ai_enabled', !empty($_POST['enabled']) ? '1' : '0');
+    $eng = ($_POST['engine'] ?? '') === 'azure' ? 'azure' : 'gemini';
+    if ($eng !== $S0['engine']) pc_set_setting($pdo, 'ai_rest_until_' . $eng, '0');   // a fresh start for the engine switched to
+    pc_set_setting($pdo, 'ai_engine', $eng);
     pc_set_setting($pdo, 'ai_monthly_limit', (string)(float)$limit);
     pc_set_setting($pdo, 'ai_student_daily', (string)(int)$daily);
     pc_flash('AI settings saved. They apply from the next reading.');
@@ -41,7 +45,12 @@ $monthCost = (float)$m['cost'];
 $forecast = $dayOfMonth > 0 ? $monthCost / $dayOfMonth * $daysInMonth : 0;
 $perCheck = (int)$m['ok'] > 0 ? $monthCost / (int)$m['ok'] : null;
 $pct = $S['monthly_limit'] > 0 ? min(100, $monthCost / $S['monthly_limit'] * 100) : null;
-$state = !$S['enabled'] ? ['Switched off', 'crit'] : (($S['monthly_limit'] > 0 && $monthCost >= $S['monthly_limit']) ? ['Paused: monthly limit reached', 'crit'] : ['Running', 'good']);
+$ENGINES = ['gemini' => 'Google (Gemini)', 'azure' => 'Microsoft Azure'];
+$restUntil = pc_ai_resting_until($pdo, $S['engine']);
+$state = !$S['enabled'] ? ['Switched off', 'crit']
+       : (($S['monthly_limit'] > 0 && $monthCost >= $S['monthly_limit']) ? ['Paused: monthly limit reached', 'crit']
+       : ($restUntil ? ['Resting until ' . date('g:i a', $restUntil) . ': ' . ($S['engine'] === 'azure' ? 'Azure' : 'Google') . ' said too many', 'crit']
+       : ['Running on ' . $ENGINES[$S['engine']], 'good']));
 
 // last 30 days
 $days = [];
@@ -106,11 +115,14 @@ pc_page_start('AI usage', 'ai', $me);
       <?= pc_csrf_field() ?>
       <div class="f s" style="flex-basis:170px"><label class="fl" for="enabled">AI pronunciation checks</label>
         <select id="enabled" name="enabled"><option value="1"<?= $S['enabled'] ? ' selected' : '' ?>>On</option><option value=""<?= $S['enabled'] ? '' : ' selected' ?>>Off (phone scoring only)</option></select></div>
+      <div class="f s" style="flex-basis:190px"><label class="fl" for="engine">Pronunciation check engine</label>
+        <select id="engine" name="engine"><?php foreach ($ENGINES as $k => $v): ?><option value="<?= $k ?>"<?= $S['engine'] === $k ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach; ?></select></div>
       <div class="f s" style="flex-basis:170px"><label class="fl" for="ml">Monthly limit (USD)</label><input type="text" id="ml" name="monthly_limit" inputmode="decimal" value="<?= h(rtrim(rtrim(number_format($S['monthly_limit'], 2, '.', ''), '0'), '.')) ?>"></div>
       <div class="f s" style="flex-basis:200px"><label class="fl" for="sd">Checks per student per day</label><input type="text" id="sd" name="student_daily" inputmode="numeric" value="<?= (int)$S['student_daily'] ?>"></div>
       <div><button class="btn primary" type="submit">Save</button></div>
     </form>
-    <p class="hint" style="margin-top:8px">0 means no limit. When a limit is reached, students still practise and get their free phone score, with a short "pronunciation check is resting" note and no error. The app already skips AI on halting readings (below 7) and on sentences whose pronunciation is mastered.</p>
+    <p class="hint" style="margin-top:8px">0 means no limit. When a limit is reached, students still practise and get their free phone score, with a short "pronunciation check is resting" note and no error. The app already skips AI on halting readings (below 7) and on sentences whose pronunciation is mastered.<br>
+      Engine: students' phones use the new engine from their next reading. If Google or Azure answers "too many requests" or "quota used up", checks rest until the time it gives (Google) or about a minute (Azure), with the same quiet note; it is listed under failed checks below. The monthly limit counts both engines together.</p>
   </div>
 
   <div class="card">

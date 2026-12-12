@@ -212,6 +212,26 @@ checks per day for 30 days, usage by class, the students using it most, and
 recent failed checks (e.g. a missing Gemini key). Costs are estimates from
 Google's usage counts ($0.30 text / $0.50 audio input, $2.50 output per million
 tokens, including "thinking" tokens); the Google bill is the final figure.
+Azure checks are estimated at $1.30 per hour of audio.
+
+### Pronunciation check engine: Google or Azure (same page)
+- **Pronunciation check engine: Google (Gemini) / Microsoft Azure.** Default
+  Google. Change it and press Save: phones use the new engine from their next
+  reading. A page already open on a phone is handed over by the server too
+  (`score_gemini.php` passes the check to `score.php` and the other way round).
+- Azure needs `$AZURE_KEY` and `$AZURE_REGION` in `config.php` (they are already
+  there for the Indian voice clips). Use the Azure Speech resource on the
+  **Standard (S0)** tier: the free F0 tier allows only 5 hours a month and few
+  checks at once.
+- **When Google or Azure says "too many requests" / "quota used up"** (HTTP 429,
+  or 503 overloaded), students get the quiet phone score, not a red error. The
+  server rests that engine until the time Google gives (at most 6 hours), or
+  about a minute for Azure, so it doesn't keep asking. The page shows
+  "Resting until …" and lists it under failed checks. Switching engine ends
+  any rest on the engine you switch to.
+- The monthly limit counts both engines together.
+- Other errors (wrong key, wrong region) still show the red box on the phone
+  and on this page, so they get noticed and fixed.
 
 ## Student progress view
 The "My progress" link under the gift opens the student's day streak, best
@@ -225,14 +245,15 @@ the server the app falls back to the on-phone "Your session" card.
 Students have no switches. For everyone:
 
 - Every reading is scored on the phone first (free). It also goes to **Google
-  Gemini** (`score_gemini.php`) for a pronunciation check, but only when the
+  Gemini** (`score_gemini.php`), or to **Microsoft Azure** (`score.php`) when
+  that engine is chosen on the AI usage page, for a pronunciation check, but only when the
   phone score is 7 or more, and not on a sentence whose pronunciation the
   student has already mastered (8+ on AI twice). If the AI check fails, the
   student still gets the phone score.
 - Language is English (India); sound with results is on; light mode only.
 - **`$GEMINI_KEY` must be set in `config.php`** on the server, or the AI check
-  fails and students only get phone scores. Azure (`score.php`) is no longer
-  used by the app; it stays in the repo for comparison.
+  fails and students only get phone scores (or `$AZURE_KEY` / `$AZURE_REGION`
+  when Azure is the engine).
 - Developer info (backend contract, cost per attempt) is hidden. Add `?dev=1`
   to the app's address to see it.
 - To tune: AI_GATE in index.html; PC_PRON_MASTER_SCORE / PC_PRON_MASTER_TIMES

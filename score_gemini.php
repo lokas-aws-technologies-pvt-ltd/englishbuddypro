@@ -30,10 +30,14 @@ $R_IN_TEXT  = 0.30;   // input tokens (text)
 $R_IN_AUDIO = 0.50;   // input tokens (audio) - Google's audio rate is higher than text
 $R_OUT      = 2.50;   // output tokens
 
-function fail($c,$m){
+// The AI usage page chooses Google or Azure; if it says Azure, score.php does this check.
+require_once __DIR__ . '/ai_lib.php';
+if ($PC_AI_OTHER = pc_ai_route('gemini')) { require $PC_AI_OTHER; exit; }
+
+if (!function_exists('fail')) { function fail($c,$m){
   if (!empty($GLOBALS['AI_STARTED'])) pc_ai_log($GLOBALS['AI_PDO'], 'gemini', $GLOBALS['AI_CLASS'], $GLOBALS['AI_ROLL'], false, 0, $GLOBALS['AI_SEC'], null, null, $m);
   http_response_code($c); echo json_encode(['error'=>$m]); exit;
-}
+} }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail(405,'Use POST.');
 if ($GEMINI_KEY === '') fail(500,'Server is missing GEMINI_API_KEY (set $GEMINI_KEY in config.php).');
@@ -56,13 +60,12 @@ $mime = (substr($name,-4)==='.wav') ? 'audio/wav'
       : ((substr($name,-4)==='.m4a'||substr($name,-4)==='.aac') ? 'audio/aac' : 'audio/wav')));
 
 // --- AI limits from the backend: switched off, monthly limit, per-student daily checks ---
-require_once __DIR__ . '/ai_lib.php';
 $AI_CLASS = substr(trim((string)($_POST['class_code'] ?? '')), 0, 40);
 $AI_ROLL  = substr(trim((string)($_POST['roll_no'] ?? '')), 0, 40);
 $AI_PDO   = pc_ai_db();
 // passwords required: only a signed-in phone may use paid AI checks (the app keeps the phone score)
 if ($AI_PDO && pc_passwords_required($AI_PDO) && !pc_session_student($AI_PDO, $AI_CLASS, $AI_ROLL, $_POST['token'] ?? '')) pc_ai_blocked('signin_needed');
-if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL))) pc_ai_blocked($why);   // app falls back to the phone score
+if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL, 'gemini'))) pc_ai_blocked($why);   // app falls back to the phone score
 $AI_SEC     = max(0, ($size - 44) / 32000);   // 16 kHz mono 16-bit WAV
 $AI_STARTED = true;                           // from here on, failures are recorded too
 
@@ -132,6 +135,17 @@ $data = json_decode($resp, true);
 if (!is_array($data)) fail(502,'Gemini sent a non-JSON response.');
 if ($status !== 200) {
   $msg = $data['error']['message'] ?? substr($resp,0,300);
+  // Google's own limit (quota used up, too many requests, overloaded): record it for the
+  // AI usage page, rest Gemini until Google's retry time, and give the student the quiet phone score.
+  if ($status === 429 || $status === 503) {
+    $wait = 600;                                                     // default: 10 minutes
+    foreach (($data['error']['details'] ?? []) as $d)
+      if (isset($d['retryDelay']) && preg_match('/^(\d+)/', (string)$d['retryDelay'], $mm)) $wait = (int)$mm[1];
+    if ($status === 503) $wait = 120;                                // overloaded: try again soon
+    pc_ai_log($AI_PDO, 'gemini', $AI_CLASS, $AI_ROLL, false, 0, $AI_SEC, null, null, "Google limit (HTTP {$status}), resting ".ceil(max(60, min(21600, $wait))/60)." min: {$msg}");
+    pc_ai_provider_pause($AI_PDO, 'gemini', $wait);
+    pc_ai_blocked('provider_limit');
+  }
   fail(502, "Gemini returned HTTP {$status}: {$msg}");
 }
 

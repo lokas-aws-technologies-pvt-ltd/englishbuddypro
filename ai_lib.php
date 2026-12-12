@@ -6,6 +6,9 @@
  *   - AI checks switched off in the backend            -> 'paused'
  *   - this month's cost has reached the monthly limit  -> 'budget'
  *   - this student used today's AI checks              -> 'student_daily'
+ *   - Google/Azure itself said "too many" a moment ago -> 'provider_limit'
+ * Which AI does the checking (Google Gemini or Microsoft Azure) is one switch on
+ * the AI usage page: pc_ai_engine(). Both score endpoints hand over to the right one.
  * When blocked, the app quietly shows the free phone score instead.
  * Every check is recorded with pc_ai_log() for the backend's AI usage page.
  * If the database is not set up, nothing is limited or recorded.
@@ -21,15 +24,42 @@ function pc_ai_db() {
 function pc_ai_settings($pdo) {
   return ['enabled'       => pc_setting($pdo, 'ai_enabled', '1') === '1',
           'monthly_limit' => max(0, (float)pc_setting($pdo, 'ai_monthly_limit', '5')),    // USD; 0 = no limit
-          'student_daily' => max(0, (int)pc_setting($pdo, 'ai_student_daily', '0'))];     // checks; 0 = no limit
+          'student_daily' => max(0, (int)pc_setting($pdo, 'ai_student_daily', '0')),      // checks; 0 = no limit
+          'engine'        => pc_ai_engine($pdo)];
+}
+/* 'gemini' (Google, the default) or 'azure' (Microsoft). */
+function pc_ai_engine($pdo) {
+  if (!$pdo) return 'gemini';
+  try { return pc_setting($pdo, 'ai_engine', 'gemini') === 'azure' ? 'azure' : 'gemini'; } catch (Throwable $e) { return 'gemini'; }
+}
+/* Used at the top of score_gemini.php / score.php: if the backend switch names the other
+   engine, returns that file to run instead (a page left open on a phone may still call the
+   old one), else null. The caller does the require at top level so its variables stay global. */
+function pc_ai_route($thisEngine) {
+  if (defined('PC_AI_ROUTED')) return null;
+  define('PC_AI_ROUTED', 1);
+  $want = pc_ai_engine(pc_ai_db());
+  return $want === $thisEngine ? null : __DIR__ . ($want === 'azure' ? '/score.php' : '/score_gemini.php');
+}
+/* Google/Azure answered "too many requests / quota used up": stop sending checks to that
+   engine for a while, so students get quiet phone scores instead of errors. */
+function pc_ai_provider_pause($pdo, $engine, $seconds) {
+  if (!$pdo) return;
+  $seconds = max(60, min(6 * 3600, (int)$seconds));
+  try { pc_set_setting($pdo, 'ai_rest_until_' . $engine, (string)(time() + $seconds)); } catch (Throwable $e) {}
+}
+function pc_ai_resting_until($pdo, $engine) {
+  $t = (int)pc_setting($pdo, 'ai_rest_until_' . $engine, '0');
+  return $t > time() ? $t : 0;
 }
 function pc_ai_month_cost($pdo) {
   return (float)$pdo->query("SELECT COALESCE(SUM(cost_usd),0) FROM ai_calls WHERE created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn();
 }
 /* null = allowed; otherwise the reason code. */
-function pc_ai_gate($pdo, $class, $roll) {
+function pc_ai_gate($pdo, $class, $roll, $engine = null) {
   $s = pc_ai_settings($pdo);
   if (!$s['enabled']) return 'paused';
+  if ($engine !== null && pc_ai_resting_until($pdo, $engine)) return 'provider_limit';
   if ($s['monthly_limit'] > 0 && pc_ai_month_cost($pdo) >= $s['monthly_limit']) return 'budget';
   if ($s['student_daily'] > 0 && $class !== '' && $roll !== '') {
     $st = $pdo->prepare("SELECT COUNT(*) FROM ai_calls WHERE class_code=? AND roll_no=? AND created_at >= CURDATE()");

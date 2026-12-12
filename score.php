@@ -33,12 +33,16 @@ if (is_file(__DIR__ . '/config.php')) {
     require __DIR__ . '/config.php';   // may set $AZURE_KEY / $AZURE_REGION
 }
 
-function fail($httpCode, $message) {
+// The AI usage page chooses Google or Azure; if it says Google, score_gemini.php does this check.
+require_once __DIR__ . '/ai_lib.php';
+if ($PC_AI_OTHER = pc_ai_route('azure')) { require $PC_AI_OTHER; exit; }
+
+if (!function_exists('fail')) { function fail($httpCode, $message) {
     if (!empty($GLOBALS['AI_STARTED'])) pc_ai_log($GLOBALS['AI_PDO'], 'azure', $GLOBALS['AI_CLASS'], $GLOBALS['AI_ROLL'], false, 0, $GLOBALS['AI_SEC'], null, null, $message);
     http_response_code($httpCode);
     echo json_encode(['error' => $message]);
     exit;
-}
+} }
 
 // --- basic guards ----------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] !== 'POST')  fail(405, 'Use POST.');
@@ -73,13 +77,12 @@ $audioBytes = file_get_contents($tmp);
 if ($audioBytes === false) fail(500, 'Could not read the uploaded audio.');
 
 // --- AI limits from the backend: switched off, monthly limit, per-student daily checks ---
-require_once __DIR__ . '/ai_lib.php';
 $AI_CLASS = substr(trim((string)($_POST['class_code'] ?? '')), 0, 40);
 $AI_ROLL  = substr(trim((string)($_POST['roll_no'] ?? '')), 0, 40);
 $AI_PDO   = pc_ai_db();
 // passwords required: only a signed-in phone may use paid AI checks (the app keeps the phone score)
 if ($AI_PDO && pc_passwords_required($AI_PDO) && !pc_session_student($AI_PDO, $AI_CLASS, $AI_ROLL, $_POST['token'] ?? '')) pc_ai_blocked('signin_needed');
-if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL))) pc_ai_blocked($why);   // app falls back to the phone score
+if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL, 'azure'))) pc_ai_blocked($why);   // app falls back to the phone score
 $AI_SEC     = max(0, (strlen($audioBytes) - 44) / 32000);   // 16 kHz mono 16-bit WAV
 $AI_STARTED = true;                           // from here on, failures are recorded too
 
@@ -100,12 +103,17 @@ $endpoint = "https://{$AZURE_REGION}.stt.speech.microsoft.com/speech/recognition
           . "conversation/cognitiveservices/v1?language={$language}&format=detailed";
 
 // --- call Azure ------------------------------------------------------------
+$retryAfter = 0;
 $ch = curl_init($endpoint);
 curl_setopt_array($ch, [
     CURLOPT_POST           => true,
     CURLOPT_POSTFIELDS     => $audioBytes,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 30,
+    CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$retryAfter) {
+        if (preg_match('/^Retry-After:\s*(\d+)/i', $line, $mm)) $retryAfter = (int)$mm[1];
+        return strlen($line);
+    },
     CURLOPT_HTTPHEADER     => [
         'Ocp-Apim-Subscription-Key: ' . $AZURE_KEY,
         'Content-Type: ' . $audioContentType,
@@ -122,6 +130,14 @@ curl_close($ch);
 if ($body === false)  fail(502, 'Could not reach Azure: ' . $cerr);
 $snippet = substr((string)$body, 0, 400);
 if ($status === 401 || $status === 403) fail(502, "Azure rejected the key or region (HTTP {$status}). Region used: {$AZURE_REGION}. Azure said: {$snippet}");
+// Azure's own limit (too many at once, or the free tier used up): record it for the AI usage
+// page, rest Azure a little (its Retry-After if given) and give the student the quiet phone score.
+if ($status === 429 || $status === 503) {
+    $wait = ($retryAfter > 0) ? $retryAfter : 60;
+    pc_ai_log($AI_PDO, 'azure', $AI_CLASS, $AI_ROLL, false, 0, $AI_SEC, null, null, "Azure limit (HTTP {$status}), resting " . ceil(max(60, min(21600, $wait)) / 60) . " min: {$snippet}");
+    pc_ai_provider_pause($AI_PDO, 'azure', $wait);
+    pc_ai_blocked('provider_limit');
+}
 if ($status !== 200)  fail(502, "Azure returned HTTP {$status}. Region used: {$AZURE_REGION}, language: {$language}, audio: {$audioContentType}. Azure said: {$snippet}");
 
 $data = json_decode($body, true);
