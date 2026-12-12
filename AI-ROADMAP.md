@@ -19,6 +19,7 @@ discussion that followed. This file is not deployed to the live site.
 | After a provider says "too many": that engine rests (Google: its retry time, max 6 h; Azure: about 1 min) | Done |
 | Google vs Azure card (checks, failed, cost, last successful check per engine) | Done |
 | Monthly limit counts both engines together | Done |
+| Developer tab: system health, AI call log (HTTP code, time taken), engine test buttons (Google, Azure), settings | Done (12 Dec 2026). Engine tests use no student audio and end a rest when they pass |
 
 **Known gaps in the live code** (Phase 1 fixes them):
 - A Gemini **402 billing error** still shows students the red error box.
@@ -98,7 +99,7 @@ One Azure **subscription** is enough. What may be added is a second **Speech res
 - **Hard S0 budget cap:** the cost is reserved before each S0 call, inside a database transaction, so 30 checks at once can't go past the limit. This is the "absolute ceiling".
 - **F0 logged as $0.** The monthly limit counts only paid checks.
 - **Billing and quota errors are quiet:** Gemini 402, Azure quota used up and other billing errors give the quiet phone score. That route pauses until an admin test succeeds, and a red banner appears in the backend.
-- **"Test engine" buttons** on the AI usage page (F0, S0, Gemini separately): the server creates a sample sentence with the Azure Indian voice, scores it, shows the result and logs the usage. No student audio is used. This meets the handoff's first milestone and is the way to re-enable a paused route.
+- **"Test engine" buttons** (F0, S0, Gemini separately). *Google and Azure buttons are built on the Developer tab (12 Dec 2026); Phase 1 adds the S0 button once there is an S0 resource.* Original plan: the server creates a sample sentence with the Azure Indian voice, scores it, shows the result and logs the usage. No student audio is used. This meets the handoff's first milestone and is the way to re-enable a paused route.
 - **Google vs Azure card** shows F0 and S0 as separate rows.
 - **Logs:** short reason codes instead of raw provider replies.
 
@@ -170,7 +171,7 @@ some readings will always get only the phone score unless the budget grows.
 
 ## 7. Not in this plan
 - Attendance: **on hold**.
-- Developer view in the admin: asked for, still waiting for a go-ahead.
+- Developer view in the admin: built separately (12 Dec 2026), see section 1. Quick switches (part 5) not requested.
 
 ## 8. Changes to this plan
 Record the date and the decision here as Phase 0 answers come in.
@@ -178,3 +179,4 @@ Record the date and the decision here as Phase 0 answers come in.
 | Date | Decision |
 |---|---|
 | 12 Dec 2026 | Direction for Azure: F0 first, S0 immediately when F0 is busy (instead of the phone waiting). |
+| 12 Dec 2026 | Developer tab built (health, AI call log, Google/Azure engine tests, settings). Phase 1 itself still waits for a go-ahead. |

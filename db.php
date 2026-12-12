@@ -223,6 +223,22 @@ function pc_ensure_schema($pdo){
     UNIQUE KEY uniq_winner (class_code, week_start, roll_no),
     KEY idx_week (week_start)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  // private staff notes about a student (backend student page)
+  $pdo->exec("CREATE TABLE IF NOT EXISTS student_notes (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    staff_id   INT NULL,
+    staff_name VARCHAR(120) NULL,
+    note       TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_student (student_id, created_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  // AI log: the provider's HTTP code and how long the call took (Developer tab), added once
+  if (pc_setting($pdo, 'schema_ai_calls2') !== '1') {
+    $have = $pdo->query("SHOW COLUMNS FROM ai_calls LIKE 'http_status'")->fetch();
+    if (!$have) $pdo->exec("ALTER TABLE ai_calls ADD COLUMN http_status SMALLINT NULL AFTER ok, ADD COLUMN ms INT NULL AFTER http_status");
+    pc_set_setting($pdo, 'schema_ai_calls2', '1');
+  }
   // which class-weeks are saved (also weeks with no winners), so each is saved once
   $pdo->exec("CREATE TABLE IF NOT EXISTS weekly_saved (
     class_code VARCHAR(40) NOT NULL,

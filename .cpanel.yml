@@ -29,8 +29,12 @@ deployment:
     - /bin/cp -f rewards.php $DEPLOYPATH
     - /bin/cp -f points_lib.php $DEPLOYPATH
     - /bin/cp -f admin_leaderboard.php $DEPLOYPATH
+    - /bin/cp -f admin_dev.php $DEPLOYPATH
+    - /bin/cp -f admin_student.php $DEPLOYPATH
     - /bin/cp -f .htaccess $DEPLOYPATH
     - /bin/cp -f config.sample.php $DEPLOYPATH
     - /bin/cp -f generate_audio.php $DEPLOYPATH
     - /bin/cp -rf audio $DEPLOYPATH
     - /bin/cp -rf img $DEPLOYPATH
+    # which version is live, for the backend's Developer tab (blocked from the web by .htaccess)
+    - /bin/sh -c 'git log -1 --format="%h|%ci|%s" > "$DEPLOYPATH/version.txt" 2>/dev/null || /usr/local/cpanel/3rdparty/bin/git log -1 --format="%h|%ci|%s" > "$DEPLOYPATH/version.txt" 2>/dev/null || true'

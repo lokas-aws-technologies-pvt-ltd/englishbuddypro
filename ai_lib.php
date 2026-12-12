@@ -38,9 +38,32 @@ function pc_ai_engine($pdo) {
 function pc_ai_route($thisEngine) {
   if (defined('PC_AI_ROUTED')) return null;
   define('PC_AI_ROUTED', 1);
+  if (pc_ai_is_test($thisEngine)) return null;   // an engine test from the Developer tab runs on the engine it names
   $want = pc_ai_engine(pc_ai_db());
   return $want === $thisEngine ? null : __DIR__ . ($want === 'azure' ? '/score.php' : '/score_gemini.php');
 }
+/* ---------------- engine tests (backend Developer tab) ----------------
+   The Developer tab makes a one-time key, then posts a sample recording to score.php or
+   score_gemini.php with it. A valid key runs that engine even if it is not the chosen one,
+   skips the limits (it is the check that the engine works again) and ends any rest.
+   The key works once, for 2 minutes; only its SHA-256 is stored. */
+function pc_ai_test_start($pdo, $engine) {
+  $tok = bin2hex(random_bytes(16));
+  pc_set_setting($pdo, 'ai_test_key', $engine . '|' . hash('sha256', $tok) . '|' . (time() + 120));
+  return $tok;
+}
+function pc_ai_is_test($engine) {
+  static $seen = [];
+  if (array_key_exists($engine, $seen)) return $seen[$engine];
+  $tok = (string)($_POST['dev_test'] ?? '');
+  $pdo = $tok !== '' ? pc_ai_db() : null;
+  if (!$pdo) return $seen[$engine] = false;
+  $v = explode('|', (string)pc_setting($pdo, 'ai_test_key', ''));
+  $ok = count($v) === 3 && $v[0] === $engine && hash_equals($v[1], hash('sha256', $tok)) && (int)$v[2] >= time();
+  if ($ok) pc_set_setting($pdo, 'ai_test_key', '');   // single use
+  return $seen[$engine] = $ok;
+}
+
 /* Google/Azure answered "too many requests / quota used up": stop sending checks to that
    engine for a while, so students get quiet phone scores instead of errors. */
 function pc_ai_provider_pause($pdo, $engine, $seconds) {
@@ -68,13 +91,18 @@ function pc_ai_gate($pdo, $class, $roll, $engine = null) {
   }
   return null;
 }
+/* $GLOBALS['AI_HTTP'] (the provider's HTTP code) and $GLOBALS['AI_T0'] (microtime before the
+   call) are set by the score endpoints around the provider call; both are optional. */
 function pc_ai_log($pdo, $engine, $class, $roll, $ok, $cost, $audioSec, $tin, $tout, $error = null) {
   if (!$pdo) return;
+  $http = isset($GLOBALS['AI_HTTP']) ? (int)$GLOBALS['AI_HTTP'] : null;
+  $ms   = isset($GLOBALS['AI_T0']) ? (int)round((microtime(true) - $GLOBALS['AI_T0']) * 1000) : null;
   try {
-    $pdo->prepare("INSERT INTO ai_calls (engine, class_code, roll_no, ok, audio_seconds, tokens_in, tokens_out, cost_usd, error) VALUES (?,?,?,?,?,?,?,?,?)")
-        ->execute([$engine, $class !== '' ? $class : null, $roll !== '' ? $roll : null, $ok ? 1 : 0,
+    $pdo->prepare("INSERT INTO ai_calls (engine, class_code, roll_no, ok, http_status, ms, audio_seconds, tokens_in, tokens_out, cost_usd, error) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        ->execute([$engine, $class !== '' ? $class : null, $roll !== '' ? $roll : null, $ok ? 1 : 0, $http ?: null, $ms,
                    $audioSec !== null ? round($audioSec, 2) : null, $tin, $tout, round((float)$cost, 6), $error !== null ? mb_substr($error, 0, 200) : null]);
   } catch (Throwable $e) { /* recording must never break scoring */ }
+  if ($ok && $engine !== '' && pc_ai_is_test($engine)) pc_set_setting($pdo, 'ai_rest_until_' . $engine, '0');   // a passed test ends a rest
 }
 /* Reply that tells the app to fall back to the phone score without an error box. */
 function pc_ai_blocked($reason) {

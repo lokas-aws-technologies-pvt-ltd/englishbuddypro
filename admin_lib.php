@@ -238,6 +238,8 @@ function pc_page_start($title, $active, $me = null) {
   table.list tr:last-child td{ border-bottom:0; }
   table.list td.act{ text-align:right; white-space:nowrap; }
   table.list .sub{ font-size:12px; color:var(--dim); }
+  a.stlink{ color:inherit; text-decoration:none; border-bottom:1px dotted var(--dim); }
+  a.stlink:hover{ color:var(--accent); border-bottom-color:var(--accent); }
   @media (max-width:640px){ table.list .hideS{ display:none; } .me{ display:none; } }
 
   /* phones: every tab visible, bigger buttons, stacked forms, list rows as cards */
@@ -280,6 +282,7 @@ CSS;
     if (pc_is_admin($me)) $tabs['sentences'] = ['Sentences', 'admin_sentences.php'];
     if (pc_is_admin($me)) $tabs['gifts'] = ['Gifts & points', 'admin_gifts.php'];
     if (pc_is_admin($me)) $tabs['ai'] = ['AI usage', 'admin_ai.php'];
+    if (pc_is_admin($me)) $tabs['dev'] = ['Developer', 'admin_dev.php'];
     $tabs['users'] = [pc_is_admin($me) ? 'Logins' : 'My account', 'admin_users.php'];
     echo '<div class="top"><a class="brand" href="teacher.php"><img src="img/igiver-logo.png" alt="iGiver"><div><h1>English Buddy</h1><div class="tag">Backend</div></div></a><span class="sp"></span>';
     echo '<div class="me"><b>' . h($me['name'] ?: $me['username']) . '</b><br>' . (pc_is_admin($me) ? 'Admin · all classes' : 'Teacher · ' . h($me['classes'] ? implode(', ', $me['classes']) : 'no classes yet')) . '</div>';

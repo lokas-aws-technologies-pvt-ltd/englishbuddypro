@@ -8,6 +8,10 @@
 <Files "config.php">
     Require all denied
 </Files>
+# the deployed version (read by the backend's Developer tab only)
+<Files "version.txt">
+    Require all denied
+</Files>
 
 # Older Apache 2.2 hosts: use this block instead of the one above.
 #   <Files "config.php">

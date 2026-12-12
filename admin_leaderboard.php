@@ -105,13 +105,15 @@ $lbCss = <<<CSS
   }
 CSS;
 
-function lb_table($rows, $medal, $big = false) {
+function lb_table($rows, $medal, $big = false, $links = false) {
   echo '<table class="lb' . ($big ? ' big' : '') . '"><tbody>';
   foreach ($rows as $r) {
     $cls = $r['points'] > 0 && $r['rank'] <= 3 ? 'r' . $r['rank'] : ($r['points'] > 0 ? '' : 'zero');
     $name = $r['name'] !== '' ? $r['name'] : 'Roll ' . $r['roll_no'];
     echo '<tr class="' . $cls . '"><td>' . ($r['points'] > 0 ? '#' . (int)$r['rank'] : '–') . '</td>';
-    echo '<td>' . ($medal($r) ? '<span class="md">' . $medal($r) . '</span>' : '') . '<b>' . h($name) . '</b><span class="rl">#' . h($r['roll_no']) . '</span></td>';
+    $nm = '<b>' . h($name) . '</b>';
+    if ($links) $nm = '<a class="stlink" href="admin_student.php?id=' . (int)$r['id'] . '">' . $nm . '</a>';
+    echo '<td>' . ($medal($r) ? '<span class="md">' . $medal($r) . '</span>' : '') . $nm . '<span class="rl">#' . h($r['roll_no']) . '</span></td>';
     echo '<td>' . ($r['points'] > 0 ? (int)$r['points'] . ' pts' : 'not started') . '</td></tr>';
   }
   echo '</tbody></table>';
@@ -197,7 +199,7 @@ echo '<style>' . $lbCss . '</style>';
         <?php foreach ($list as $r): $nm = $r['name'] !== null && $r['name'] !== '' ? $r['name'] : 'Roll ' . $r['roll_no']; ?>
           <tr class="r<?= (int)$r['rank_no'] ?>">
             <td>#<?= (int)$r['rank_no'] ?></td>
-            <td><span class="md"><?= ['', '🥇', '🥈', '🥉'][(int)$r['rank_no']] ?></span><b><?= h($nm) ?></b><span class="rl">#<?= h($r['roll_no']) ?></span></td>
+            <td><span class="md"><?= ['', '🥇', '🥈', '🥉'][(int)$r['rank_no']] ?></span><?= $r['student_id'] ? '<a class="stlink" href="admin_student.php?id=' . (int)$r['student_id'] . '"><b>' . h($nm) . '</b></a>' : '<b>' . h($nm) . '</b>' ?><span class="rl">#<?= h($r['roll_no']) ?></span></td>
             <td><?= (int)$r['points'] ?>&nbsp;pts</td>
             <td>
               <form method="post"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><?php if ($showAll): ?><input type="hidden" name="all" value="1"><?php endif; ?>
@@ -225,7 +227,7 @@ echo '<style>' . $lbCss . '</style>';
     <div class="section-t"><?= h($class) ?> · <?= $withPts ?> of <?= count($rows) ?> student<?= count($rows) === 1 ? '' : 's' ?> with points</div>
     <?php if (!$rows): ?>
       <div class="empty"><h3>No students in this class</h3></div>
-    <?php else: lb_table($rows, $medal); endif; ?>
+    <?php else: lb_table($rows, $medal, false, true); endif; ?>
   </div>
   <?php endif; ?>
 <?php endif; ?>

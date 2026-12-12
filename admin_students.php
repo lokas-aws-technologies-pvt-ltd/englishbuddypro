@@ -9,6 +9,7 @@
  * Passwords: every student gets a 6-character password (made automatically).
  * Download the class list as CSV or print cut-out slips; reset one password
  * (signs that student's phones out). Admins switch "passwords required".
+ * Click a name for that student's own page (admin_student.php).
  * ---------------------------------------------------------------------------
  */
 require __DIR__ . '/admin_lib.php';
@@ -103,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pdo->beginTransaction();
     $pdo->prepare("DELETE FROM attempts WHERE student_id=?")->execute([$s['id']]);
     $pdo->prepare("DELETE FROM rewards WHERE student_id=?")->execute([$s['id']]);
-    if ($do === 'delete') { $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$s['id']]); pc_end_sessions($pdo, $s['id']); }
+    if ($do === 'delete') { $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$s['id']]); $pdo->prepare("DELETE FROM student_notes WHERE student_id=?")->execute([$s['id']]); pc_end_sessions($pdo, $s['id']); }
     $pdo->commit();
     pc_flash($do === 'delete' ? 'Deleted ' . $label . ' and all their practice.' : 'Reset ' . $label . ': practice, points and gifts cleared.');
     back();
@@ -151,6 +152,7 @@ if (isset($_GET['download']) || isset($_GET['print'])) {
   pc_fill_passwords($pdo, pc_allowed_classes($me), $cls);   // never hand out a blank
   [$w, $p] = pc_class_where($me, 's');
   if ($cls !== '') { $w .= ' AND s.class_code = ?'; $p[] = $cls; }
+  if (!empty($_GET['id'])) { $w .= ' AND s.id = ?'; $p[] = (int)$_GET['id']; }   // one student's slip (student page)
   $st = $pdo->prepare("SELECT s.class_code, s.roll_no, s.name, s.password FROM students s WHERE $w
                        ORDER BY s.class_code, CAST(s.roll_no AS UNSIGNED), s.roll_no");
   $st->execute($p);
@@ -367,7 +369,7 @@ pc_page_start('Students', 'students', $me);
         </td></tr>
         <?php else: ?>
         <tr>
-          <td><b><?= h($s['name'] ?: 'Roll ' . $s['roll_no']) ?></b><div class="sub">#<?= h($s['roll_no']) ?></div></td>
+          <td><a class="stlink" href="admin_student.php?id=<?= (int)$s['id'] ?>"><b><?= h($s['name'] ?: 'Roll ' . $s['roll_no']) ?></b></a><div class="sub">#<?= h($s['roll_no']) ?></div></td>
           <td data-l="Class"><?= h($s['class_code']) ?></td>
           <td data-l="Password"><?= $s['password'] !== null && $s['password'] !== '' ? '<code class="pwc">' . h($s['password']) . '</code>' : '<span class="pill">none yet</span>' ?></td>
           <td class="hideS num"><?= (int)$s['attempts'] ?></td>

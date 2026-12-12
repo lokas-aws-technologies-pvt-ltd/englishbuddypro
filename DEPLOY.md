@@ -256,6 +256,50 @@ Azure checks are estimated at $1.30 per hour of audio.
 - Other errors (wrong key, wrong region) still show the red box on the phone
   and on this page, so they get noticed and fixed.
 
+## Student page (backend: click a student's name)
+Click a name on the Students tab, the backend leaderboard or the weekly
+winners list. It opens one page for that student (teachers: their own classes
+only):
+1. Class, roll, password, date added, last practice, sign-in state, phones
+   signed in.
+2. Summary: points and rank (all time and this week), readings, days
+   practised and streak, 7-day average vs the 7 days before, sentences
+   mastered, personal bests, AI checks today / this month.
+3. Last 30 days chart: readings per day and the average score.
+4. Skills: last 7 days vs all time (overall, confidence, flow, pronunciation,
+   completeness, pace, pauses, filler words, start delay).
+5. Sentences, weakest first, with mastered and pronunciation-mastered marks.
+6. Words to practise (most often mispronounced or skipped).
+7. Gift cards won, points to the next card, weekly wins with the
+   "Mark rewarded" tick.
+8. Recent readings (50, or "Show all") and a CSV download of every reading.
+9. Actions: new password, unlock, sign out of all phones, print this
+   student's slip, change name / roll / class.
+10. **Staff notes:** private, never shown to students. Anyone who can see the
+    student can add one; you can delete your own (admins any). Deleting a
+    student deletes their notes.
+
+The numbers come from the same code as the student's gift bar and the
+leaderboard (`points_lib.php`), so they always agree.
+
+## Developer tab (backend, admin only)
+1. **System health:** the deployed version (from `version.txt`, written by
+   `.cpanel.yml` on each deploy; the file is blocked from the web), PHP and
+   database versions, India time check, `uploads` folder, which
+   `config.php` keys are set (yes / no only, never the values; the Azure
+   region is shown), tables with row counts, one-time set-up steps.
+2. **AI call log:** every AI check with engine, result, HTTP code, time taken,
+   audio length, cost, student (class and roll, links to the student page)
+   and error. Filters: engine, failures only, today, engine tests.
+3. **Engine tests:** "Test Google (Gemini)" / "Test Microsoft Azure". The
+   server makes the sentence "Please confirm your availability for Thursday."
+   with the Azure Indian voice and sends it to that engine for a real check.
+   No student audio. Works even when the engine is not the chosen one, is
+   resting or AI is switched off; a passed test ends that engine's rest. Each
+   test is a real check (a fraction of a cent, or a few seconds of Azure F0's
+   free hours) and is logged as "engine test".
+4. **Settings:** every stored setting, read-only, with its meaning.
+
 ## Student progress view
 The "My progress" link under the gift opens the student's day streak, best
 streak, sentences tried and mastered, a 7-day chart of tries per day (tap a day

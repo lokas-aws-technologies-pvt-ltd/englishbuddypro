@@ -81,8 +81,9 @@ $AI_CLASS = substr(trim((string)($_POST['class_code'] ?? '')), 0, 40);
 $AI_ROLL  = substr(trim((string)($_POST['roll_no'] ?? '')), 0, 40);
 $AI_PDO   = pc_ai_db();
 // passwords required: only a signed-in phone may use paid AI checks (the app keeps the phone score)
-if ($AI_PDO && pc_passwords_required($AI_PDO) && !pc_session_student($AI_PDO, $AI_CLASS, $AI_ROLL, $_POST['token'] ?? '')) pc_ai_blocked('signin_needed');
-if ($AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL, 'azure'))) pc_ai_blocked($why);   // app falls back to the phone score
+$AI_TEST = pc_ai_is_test('azure');   // engine test from the Developer tab: no sign-in or limits
+if (!$AI_TEST && $AI_PDO && pc_passwords_required($AI_PDO) && !pc_session_student($AI_PDO, $AI_CLASS, $AI_ROLL, $_POST['token'] ?? '')) pc_ai_blocked('signin_needed');
+if (!$AI_TEST && $AI_PDO && ($why = pc_ai_gate($AI_PDO, $AI_CLASS, $AI_ROLL, 'azure'))) pc_ai_blocked($why);   // app falls back to the phone score
 $AI_SEC     = max(0, (strlen($audioBytes) - 44) / 32000);   // 16 kHz mono 16-bit WAV
 $AI_STARTED = true;                           // from here on, failures are recorded too
 
@@ -122,8 +123,10 @@ curl_setopt_array($ch, [
         'Expect:',
     ],
 ]);
+$AI_T0 = microtime(true);   // for the Developer tab's AI log
 $body   = curl_exec($ch);
 $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$AI_HTTP = $status;
 $cerr   = curl_error($ch);
 curl_close($ch);
 

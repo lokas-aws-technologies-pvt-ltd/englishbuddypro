@@ -1,9 +1,9 @@
 <?php
 /**
  * English Buddy - Indian-English voice clips (Azure "Neerja") for new or edited
- * sentences and hard words. Uses $AZURE_KEY / $AZURE_REGION from config.php,
- * for audio only (scoring uses Google). Without a key, nothing is generated and
- * the app uses the phone's own voice for those sentences.
+ * sentences and hard words, and the sample recording for the Developer tab's
+ * engine tests. Uses $AZURE_KEY / $AZURE_REGION from config.php. Without a key,
+ * nothing is generated and the app uses the phone's own voice for those sentences.
  */
 const PC_TTS_VOICE = 'en-IN-NeerjaNeural';
 const PC_TTS_DIR   = __DIR__ . '/uploads/audio';
@@ -23,8 +23,9 @@ function pc_tts_dir($sub = '') {
   }
   return $dir;
 }
-/* Speak $text into $file (MP3). Throws with a short reason on failure. */
-function pc_tts_to_file($text, $file) {
+/* Speak $text with the Azure Indian voice; returns the audio bytes in $format.
+   Throws with a short reason on failure. */
+function pc_tts_audio($text, $format = 'audio-24khz-48kbitrate-mono-mp3') {
   [$key, $region] = pc_tts_config();
   if ($key === '' || $region === '') throw new Exception('no Azure key in config.php');
   $safe = htmlspecialchars($text, ENT_XML1, 'UTF-8');
@@ -32,12 +33,19 @@ function pc_tts_to_file($text, $file) {
   $ch = curl_init("https://{$region}.tts.speech.microsoft.com/cognitiveservices/v1");
   curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $ssml, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
     CURLOPT_HTTPHEADER => ['Ocp-Apim-Subscription-Key: ' . $key, 'Content-Type: application/ssml+xml',
-                           'X-Microsoft-OutputFormat: audio-24khz-48kbitrate-mono-mp3', 'User-Agent: englishbuddy']]);
+                           'X-Microsoft-OutputFormat: ' . $format, 'User-Agent: englishbuddy']]);
   $audio = curl_exec($ch); $status = curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
   if ($audio === false) throw new Exception('could not reach Azure (' . $err . ')');
   if ($status !== 200 || strlen($audio) < 200) throw new Exception('Azure returned HTTP ' . $status);
+  return $audio;
+}
+/* Speak $text into $file (MP3). Throws with a short reason on failure. */
+function pc_tts_to_file($text, $file) {
+  $audio = pc_tts_audio($text);
   if (file_put_contents($file, $audio) === false) throw new Exception('could not save the audio file (folder permissions)');
 }
+/* A 16 kHz mono WAV of $text, the format the app records: the sample for engine tests. */
+function pc_tts_wav($text) { return pc_tts_audio($text, 'riff-16khz-16bit-mono-pcm'); }
 /* Clip for a sentence; a new file whenever the text changes. Returns the web path. */
 function pc_tts_sentence($id, $text) {
   $dir = pc_tts_dir();
