@@ -292,10 +292,13 @@ leaderboard (`points_lib.php`), so they always agree.
    `.cpanel.yml` on each deploy; the file is blocked from the web), PHP and
    database versions, India time check, `uploads` folder, which
    `config.php` keys are set (yes / no only, never the values; the Azure
-   region is shown), tables with row counts, one-time set-up steps.
-2. **AI call log:** every AI check with engine, result, HTTP code, time taken,
-   audio length, cost, student (class and roll, links to the student page)
-   and error. Filters: engine, failures only, today, engine tests.
+   region is shown), one-time set-up steps.
+2. **Failed AI checks:** today's failures (and how many checks there were in
+   all). Pick another date, or use Previous day / Next day. Each row: time,
+   engine, HTTP code, how long the server waited, audio length, student
+   (class and roll, links to the student page; "engine test" for tests) and
+   the error. Successful checks are not listed; their totals are on the AI
+   usage page.
 3. **Engine tests:** "Test Google (Gemini)" / "Test Microsoft Azure". The
    server makes the sentence "Please confirm your availability for Thursday."
    with the Azure Indian voice and sends it to that engine for a real check.

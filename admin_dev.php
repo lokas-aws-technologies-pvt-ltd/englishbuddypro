@@ -3,10 +3,10 @@
  * English Buddy - backend: Developer tab (admin only).
  * ---------------------------------------------------------------------------
  * 1. System health: deployed version, PHP, database, India time, which keys are
- *    set in config.php (shown as yes/no only, never the keys), tables and the
- *    one-time set-up steps.
- * 2. AI call log: every AI check with engine, result, the provider's HTTP code,
- *    time taken, audio length, cost, class and roll. Filters and pages.
+ *    set in config.php (shown as yes/no only, never the keys) and the one-time
+ *    set-up steps.
+ * 2. Failed AI checks for one day (today unless another date is picked): engine,
+ *    the provider's HTTP code, time taken, audio length, student and error.
  * 3. Engine tests: the server makes a sample sentence with the Azure Indian
  *    voice, sends it to score_gemini.php or score.php with a one-time key, and
  *    shows the result. No student audio. A passed test ends that engine's rest.
@@ -94,15 +94,6 @@ $gemModel = (string)($cfg['GEMINI_MODEL'] ?? '');
 $dbNow = $pdo->query("SELECT NOW() n, @@session.time_zone tz, VERSION() v")->fetch();
 $phpNow = date('Y-m-d H:i:s');
 $skew = abs(strtotime($dbNow['n']) - strtotime($phpNow));
-$expected = ['students', 'attempts', 'staff', 'staff_classes', 'staff_remember', 'student_sessions', 'student_notes', 'app_settings',
-             'ai_calls', 'rewards', 'gifts', 'sentences', 'weekly_winners', 'weekly_saved'];
-$have = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
-$tables = [];
-foreach (array_unique(array_merge($expected, $have)) as $t) {
-  $exists = in_array($t, $have, true);
-  $tables[] = ['t' => $t, 'exists' => $exists, 'n' => $exists ? (int)$pdo->query("SELECT COUNT(*) FROM `" . str_replace('`', '', $t) . "`")->fetchColumn() : null,
-               'expected' => in_array($t, $expected, true)];
-}
 require_once __DIR__ . '/points_lib.php';
 $weekStart = pc_week_start($pdo);
 $steps = [
@@ -114,23 +105,24 @@ $steps = [
 $uploads = __DIR__ . '/uploads';
 $exts = ['curl', 'pdo_mysql', 'mbstring', 'json', 'openssl'];
 
-/* ---------------- 2. AI call log ---------------- */
-$fEngine = in_array($_GET['engine'] ?? '', ['gemini', 'azure'], true) ? $_GET['engine'] : '';
-$fFail = !empty($_GET['fail']); $fToday = !empty($_GET['today']); $fTests = ($_GET['tests'] ?? '') === '1';
+/* ---------------- 2. failed AI checks, one day ---------------- */
+$today = date('Y-m-d');
+$day = (string)($_GET['day'] ?? '');
+if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $dm) || !checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1]) || $day > $today) $day = $today;
+$dayNext = date('Y-m-d', strtotime($day . ' +1 day'));
+$dayPrev = date('Y-m-d', strtotime($day . ' -1 day'));
 $page = max(1, (int)($_GET['page'] ?? 1));
-$w = ['1=1']; $args = [];
-if ($fEngine !== '') { $w[] = 'a.engine=?'; $args[] = $fEngine; }
-if ($fFail)  $w[] = 'a.ok=0';
-if ($fToday) $w[] = 'a.created_at >= CURDATE()';
-if ($fTests) $w[] = "a.class_code='TEST'";
-$where = implode(' AND ', $w);
-$st = $pdo->prepare("SELECT COUNT(*) FROM ai_calls a WHERE $where"); $st->execute($args); $logTotal = (int)$st->fetchColumn();
+$st = $pdo->prepare("SELECT COUNT(*) n, COALESCE(SUM(ok=0),0) bad FROM ai_calls WHERE created_at >= ? AND created_at < ?");
+$st->execute([$day, $dayNext]); $dayCount = $st->fetch();
+$logTotal = (int)$dayCount['bad'];
 $pages = max(1, (int)ceil($logTotal / DEV_PAGE)); $page = min($page, $pages);
 $st = $pdo->prepare("SELECT a.*, s.id sid, s.name FROM ai_calls a LEFT JOIN students s ON s.class_code=a.class_code AND s.roll_no=a.roll_no
-                     WHERE $where ORDER BY a.id DESC LIMIT " . DEV_PAGE . " OFFSET " . (($page - 1) * DEV_PAGE));
-$st->execute($args); $log = $st->fetchAll();
-$lq = function ($extra) use ($fEngine, $fFail, $fToday, $fTests) {
-  $q = array_filter(array_merge(['engine' => $fEngine, 'fail' => $fFail ? 1 : '', 'today' => $fToday ? 1 : '', 'tests' => $fTests ? 1 : ''], $extra), function ($v) { return $v !== '' && $v !== null; });
+                     WHERE a.ok=0 AND a.created_at >= ? AND a.created_at < ? ORDER BY a.created_at DESC, a.id DESC LIMIT " . DEV_PAGE . " OFFSET " . (($page - 1) * DEV_PAGE));
+$st->execute([$day, $dayNext]); $log = $st->fetchAll();
+$lq = function ($d, $pg = 1) use ($today) {
+  $q = [];
+  if ($d !== $today) $q['day'] = $d;
+  if ($pg > 1) $q['page'] = $pg;
   return 'admin_dev.php' . ($q ? '?' . http_build_query($q) : '') . '#log';
 };
 
@@ -155,6 +147,8 @@ pc_page_start('Developer', 'dev', $me);
   .mono{ font-family:var(--mono); font-size:12.5px; }
   .filters{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
   .filters a{ border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:13px; text-decoration:none; color:var(--ink); }
+  .filters input[type=date]{ border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:inherit; font-size:13px; }
+  .filters{ align-items:center; }
   .filters a.on{ background:var(--ink); color:#fff; border-color:var(--ink); }
   .bad{ color:var(--crit); font-weight:600; }
   .err-t{ font-family:var(--mono); font-size:12px; color:var(--crit); word-break:break-word; }
@@ -186,13 +180,6 @@ pc_page_start('Developer', 'dev', $me);
       <tr><td><b>Gemini model</b><div class="sub">score_gemini.php default unless $GEMINI_MODEL is set</div></td><td class="mono"><?= h($gemModel !== '' ? $gemModel . ' (from config.php)' : 'default') ?></td></tr>
     </tbody></table>
 
-    <div class="section-t" style="margin-top:18px">Database tables</div>
-    <table class="list cards"><thead><tr><th>Table</th><th>Status</th><th class="num">Rows</th></tr></thead><tbody>
-      <?php foreach ($tables as $t): ?>
-        <tr><td class="mono"><?= h($t['t']) ?></td><td data-l=""><?= $t['exists'] ? yn(true, $t['expected'] ? 'present' : 'present (not used by the app)') : yn(false, '', 'missing') ?></td><td class="num" data-l="Rows"><?= $t['n'] !== null ? number_format($t['n']) : '–' ?></td></tr>
-      <?php endforeach; ?>
-    </tbody></table>
-
     <div class="section-t" style="margin-top:18px">One-time set-up steps (run automatically)</div>
     <table class="list cards"><tbody>
       <?php foreach ($steps as [$label, $done]): ?><tr><td><?= h($label) ?></td><td data-l=""><?= yn($done, 'done', 'not yet') ?></td></tr><?php endforeach; ?>
@@ -200,28 +187,23 @@ pc_page_start('Developer', 'dev', $me);
   </div>
 
   <div class="card" id="log">
-    <div class="section-t">2 · AI call log · <?= number_format($logTotal) ?> call<?= $logTotal === 1 ? '' : 's' ?></div>
-    <div class="filters">
-      <a href="<?= h($lq(['engine' => '', 'page' => ''])) ?>"<?= $fEngine === '' ? ' class="on"' : '' ?>>All engines</a>
-      <a href="<?= h($lq(['engine' => 'gemini', 'page' => ''])) ?>"<?= $fEngine === 'gemini' ? ' class="on"' : '' ?>>Google</a>
-      <a href="<?= h($lq(['engine' => 'azure', 'page' => ''])) ?>"<?= $fEngine === 'azure' ? ' class="on"' : '' ?>>Azure</a>
-      <a href="<?= h($lq(['fail' => $fFail ? '' : 1, 'page' => ''])) ?>"<?= $fFail ? ' class="on"' : '' ?>>Failures only</a>
-      <a href="<?= h($lq(['today' => $fToday ? '' : 1, 'page' => ''])) ?>"<?= $fToday ? ' class="on"' : '' ?>>Today</a>
-      <a href="<?= h($lq(['tests' => $fTests ? '' : 1, 'page' => ''])) ?>"<?= $fTests ? ' class="on"' : '' ?>>Engine tests</a>
-    </div>
-    <?php if (!$log): ?>
-      <p class="hint">No AI calls match.</p>
-    <?php else: ?>
-    <table class="list cards"><thead><tr><th>When</th><th>Engine</th><th>Result</th><th class="num">HTTP</th><th class="num">Time</th><th class="num">Audio</th><th class="num">Cost</th><th>Student</th><th>Error</th></tr></thead><tbody>
+    <div class="section-t">2 · Failed AI checks · <?= h($day === $today ? 'today' : date('D j M Y', strtotime($day))) ?></div>
+    <form class="filters" method="get" action="admin_dev.php#log">
+      <a href="<?= h($lq($dayPrev)) ?>">← Previous day</a>
+      <input type="date" name="day" value="<?= h($day) ?>" max="<?= h($today) ?>" aria-label="Date">
+      <button class="btn sm" type="submit">Show</button>
+      <?php if ($day !== $today): ?><a href="<?= h($lq($dayNext)) ?>">Next day →</a><a href="<?= h($lq($today)) ?>">Today</a><?php endif; ?>
+    </form>
+    <p class="hint"><b><?= number_format($logTotal) ?></b> failed of <?= number_format((int)$dayCount['n']) ?> AI check<?= (int)$dayCount['n'] === 1 ? '' : 's' ?> on this day.</p>
+    <?php if ($log): ?>
+    <table class="list cards"><thead><tr><th>Time</th><th>Engine</th><th class="num">HTTP</th><th class="num">Took</th><th class="num">Audio</th><th>Student</th><th>Error</th></tr></thead><tbody>
       <?php foreach ($log as $r): ?>
         <tr>
-          <td class="num"><b><?= h(date('j M, g:i:s a', strtotime($r['created_at']))) ?></b></td>
+          <td class="num"><b><?= h(date('g:i:s a', strtotime($r['created_at']))) ?></b></td>
           <td data-l="Engine"><?= $r['engine'] === 'azure' ? 'Azure' : 'Google' ?></td>
-          <td data-l="Result"><?= (int)$r['ok'] ? '<span class="yn y">OK</span>' : '<span class="yn n">failed</span>' ?></td>
           <td class="num" data-l="HTTP"><?= $r['http_status'] !== null ? (int)$r['http_status'] : '–' ?></td>
-          <td class="num" data-l="Time"><?= $r['ms'] !== null ? number_format((int)$r['ms']) . ' ms' : '–' ?></td>
+          <td class="num" data-l="Took"><?= $r['ms'] !== null ? number_format((int)$r['ms']) . ' ms' : '–' ?></td>
           <td class="num" data-l="Audio"><?= $r['audio_seconds'] !== null ? h($r['audio_seconds']) . ' s' : '–' ?></td>
-          <td class="num" data-l="Cost"><?= money($r['cost_usd']) ?></td>
           <td data-l="Student"><?php if ($r['class_code'] === 'TEST'): ?><span class="pill brand">engine test</span>
               <?php elseif ($r['sid']): ?><a href="admin_student.php?id=<?= (int)$r['sid'] ?>"><?= h($r['name'] ?: 'Roll ' . $r['roll_no']) ?></a> <span class="sub"><?= h($r['class_code'] . ' #' . $r['roll_no']) ?></span>
               <?php else: ?><?= h(($r['class_code'] ?: '–') . ' #' . ($r['roll_no'] ?: '–')) ?><?php endif; ?></td>
@@ -229,13 +211,15 @@ pc_page_start('Developer', 'dev', $me);
         </tr>
       <?php endforeach; ?>
     </tbody></table>
+    <?php if ($pages > 1): ?>
     <div class="pager">
-      <?php if ($page > 1): ?><a class="btn sm" href="<?= h($lq(['page' => $page - 1])) ?>">← Newer</a><?php endif; ?>
+      <?php if ($page > 1): ?><a class="btn sm" href="<?= h($lq($day, $page - 1)) ?>">← Newer</a><?php endif; ?>
       <span class="hint">Page <?= $page ?> of <?= $pages ?></span>
-      <?php if ($page < $pages): ?><a class="btn sm" href="<?= h($lq(['page' => $page + 1])) ?>">Older →</a><?php endif; ?>
+      <?php if ($page < $pages): ?><a class="btn sm" href="<?= h($lq($day, $page + 1)) ?>">Older →</a><?php endif; ?>
     </div>
     <?php endif; ?>
-    <p class="hint" style="margin-top:8px">HTTP is the code the AI provider answered with (200 = fine, 429 = too many / quota, 402 = billing, 401/403 = key or region). Time is how long the provider took. Calls made before this update have no HTTP code or time.</p>
+    <?php endif; ?>
+    <p class="hint" style="margin-top:8px">HTTP is the code the AI provider answered with (429 = too many / quota, 402 = billing, 401/403 = key or region, – = no answer, e.g. could not reach it). Took is how long the server waited. Failures recorded before 12 Dec 2026 have no HTTP code or time.</p>
   </div>
 
   <div class="card" id="tests">
