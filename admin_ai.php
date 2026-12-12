@@ -66,6 +66,16 @@ $top = $pdo->query("SELECT a.class_code, a.roll_no, MAX(s.name) name, COUNT(*) n
                     FROM ai_calls a LEFT JOIN students s ON s.class_code=a.class_code AND s.roll_no=a.roll_no
                     WHERE a.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') AND a.roll_no IS NOT NULL
                     GROUP BY a.class_code, a.roll_no ORDER BY n DESC LIMIT 10")->fetchAll();
+// Google vs Azure: today and this month, per engine (both always listed)
+$byEngine = [];
+foreach (['gemini', 'azure'] as $e) $byEngine[$e] = ['t_ok' => 0, 't_fail' => 0, 't_cost' => 0.0, 'm_ok' => 0, 'm_fail' => 0, 'm_cost' => 0.0, 'last_ok' => null];
+foreach ($pdo->query("SELECT engine, SUM(created_at >= CURDATE() AND ok=1) t_ok, SUM(created_at >= CURDATE() AND ok=0) t_fail,
+                             SUM(IF(created_at >= CURDATE(), cost_usd, 0)) t_cost, SUM(ok) m_ok, SUM(1-ok) m_fail, SUM(cost_usd) m_cost,
+                             MAX(IF(ok=1, created_at, NULL)) last_ok
+                      FROM ai_calls WHERE created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') GROUP BY engine") as $r)
+  if (isset($byEngine[$r['engine']])) $byEngine[$r['engine']] = ['t_ok' => (int)$r['t_ok'], 't_fail' => (int)$r['t_fail'], 't_cost' => (float)$r['t_cost'],
+    'm_ok' => (int)$r['m_ok'], 'm_fail' => (int)$r['m_fail'], 'm_cost' => (float)$r['m_cost'], 'last_ok' => $r['last_ok']];
+
 $fails = $pdo->query("SELECT created_at, engine, class_code, roll_no, error FROM ai_calls WHERE ok=0 ORDER BY id DESC LIMIT 8")->fetchAll();
 
 function usd($v) { $v = (float)$v; return '$' . ($v < 1 && $v > 0 ? number_format($v, 4) : number_format($v, 2)); }
@@ -88,6 +98,7 @@ pc_page_start('AI usage', 'ai', $me);
   .chart .col{ height:100%; display:flex; align-items:flex-end; }
   .chart .col i{ width:100%; }
   .xlab{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:10.5px; color:var(--dim); margin-top:5px; }
+  .pill-on{ display:inline-block; font-size:11px; font-weight:700; color:#fff; background:var(--good); border-radius:999px; padding:1px 8px; margin-left:4px; vertical-align:1px; }
   .err-t{ font-family:var(--mono); font-size:12px; color:var(--crit); word-break:break-word; }
   @media (max-width:640px){ .kpis{ grid-template-columns:repeat(2,1fr); } }
 </style>
@@ -107,6 +118,26 @@ pc_page_start('AI usage', 'ai', $me);
     <?php else: ?>
       <p class="hint" style="margin-top:10px">No monthly limit set. Today: <?= (int)$today['n'] ?> checks, <?= usd($today['cost']) ?>.</p>
     <?php endif; ?>
+  </div>
+
+  <div class="card">
+    <div class="section-t">Google vs Azure</div>
+    <table class="list cards"><thead><tr><th>Engine</th><th class="num">Today: checks</th><th class="num">Today: failed</th><th class="num">Today: cost</th>
+      <th class="num">Month: checks</th><th class="num">Month: failed</th><th class="num">Month: cost</th><th>Last successful check</th></tr></thead><tbody>
+      <?php foreach ($byEngine as $e => $v): ?>
+      <tr>
+        <td><b><?= h($ENGINES[$e]) ?></b><?= $S['engine'] === $e ? ' <span class="pill-on">in use</span>' : '' ?></td>
+        <td class="num" data-l="Today: checks"><?= number_format($v['t_ok']) ?></td>
+        <td class="num" data-l="Today: failed"><?= $v['t_fail'] ? '<span class="state crit">' . number_format($v['t_fail']) . '</span>' : '0' ?></td>
+        <td class="num" data-l="Today: cost"><?= usd($v['t_cost']) ?></td>
+        <td class="num" data-l="Month: checks"><?= number_format($v['m_ok']) ?></td>
+        <td class="num" data-l="Month: failed"><?= number_format($v['m_fail']) ?></td>
+        <td class="num" data-l="Month: cost"><?= usd($v['m_cost']) ?></td>
+        <td data-l="Last successful check"><?= $v['last_ok'] ? h(date('j M, g:i a', strtotime($v['last_ok']))) : '–' ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </tbody></table>
+    <p class="hint" style="margin-top:8px">Checks = successful AI checks; failed = errors and "too many requests" answers (students got the phone score). "Last successful check" shows which engine is really doing the work.</p>
   </div>
 
   <div class="card">
@@ -156,13 +187,13 @@ pc_page_start('AI usage', 'ai', $me);
   <?php if ($fails): ?>
   <div class="card">
     <div class="section-t">Recent failed checks</div>
-    <table class="list"><thead><tr><th>When</th><th>Student</th><th>What went wrong</th></tr></thead><tbody>
-      <?php foreach ($fails as $f): ?><tr><td class="num"><?= h(date('j M, g:i a', strtotime($f['created_at']))) ?></td><td><?= h(($f['class_code'] ?: '–') . ' #' . ($f['roll_no'] ?: '–')) ?></td><td class="err-t"><?= h($f['error']) ?></td></tr><?php endforeach; ?>
+    <table class="list cards"><thead><tr><th>When</th><th>Engine</th><th>Student</th><th>What went wrong</th></tr></thead><tbody>
+      <?php foreach ($fails as $f): ?><tr><td class="num"><b><?= h(date('j M, g:i a', strtotime($f['created_at']))) ?></b></td><td data-l="Engine"><?= $f['engine'] === 'azure' ? 'Azure' : 'Google' ?></td><td data-l="Student"><?= h(($f['class_code'] ?: '–') . ' #' . ($f['roll_no'] ?: '–')) ?></td><td class="err-t"><?= h($f['error']) ?></td></tr><?php endforeach; ?>
     </tbody></table>
-    <p class="hint" style="margin-top:8px">Students still got their phone score. Repeated "missing key" or "HTTP 4xx" errors usually mean the Gemini key in config.php needs attention.</p>
+    <p class="hint" style="margin-top:8px">Students still got their phone score. Repeated "missing key", "rejected the key" or "HTTP 4xx" errors usually mean the Gemini or Azure key in config.php needs attention.</p>
   </div>
   <?php endif; ?>
 
-  <p class="hint">Costs are estimates from Google's own usage counts at $0.30 (text) / $0.50 (audio) input and $2.50 output per million tokens. Your Google Cloud bill is the final figure. Rupee amounts use about ₹<?= INR_PER_USD ?> per dollar.</p>
+  <p class="hint">Costs are estimates: Google from its own usage counts at $0.30 (text) / $0.50 (audio) input and $2.50 output per million tokens; Azure at $1.30 per hour of audio. Your Google Cloud and Azure bills are the final figures. Rupee amounts use about ₹<?= INR_PER_USD ?> per dollar.</p>
 </div>
 <?php pc_page_end();

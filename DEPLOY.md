@@ -249,6 +249,10 @@ Azure checks are estimated at $1.30 per hour of audio.
   "Resting until …" and lists it under failed checks. Switching engine ends
   any rest on the engine you switch to.
 - The monthly limit counts both engines together.
+- **Google vs Azure** card: checks, failed checks and cost for each engine,
+  today and this month, plus each engine's last successful check (the quickest
+  way to see which engine is really doing the work). The failed-checks list
+  also says which engine failed.
 - Other errors (wrong key, wrong region) still show the red box on the phone
   and on this page, so they get noticed and fixed.
 
