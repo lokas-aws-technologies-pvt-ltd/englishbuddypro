@@ -54,9 +54,17 @@ Open `https://training.igiver.org/englishbuddypro/admin.php`.
 1. **First time:** create the admin account. It asks for the setup passcode,
    which is `$TEACHER_KEY` in `config.php`, so only someone with server access
    can become admin. Choose your own username and password.
-2. **Students:** add students one at a time, or paste / upload a whole class
-   (one per line: roll number, then name). Edit (history moves with the
-   student), reset progress, or delete.
+2. **Students** (built for phones): pick a class (a teacher with one class
+   goes straight to it; the last class picked is remembered), type in
+   **Find** (name or roll number), and tap a student's tile to open their
+   page. Name, roll and class are changed there (history moves with the
+   student). **Reset progress** and **Delete** are on the student page,
+   admin only.
+   **Student admin:** the admin adds students one at a time, or pastes /
+   uploads a whole class (one per line: roll number, then name), and has the
+   two sign-in switches. Admins and teachers (own classes only) get the
+   student passwords: CSV, print slips, make missing passwords. Teachers
+   cannot add, reset or delete students.
 3. **Logins:** create a login per teacher and give it class codes. A teacher
    sees and manages only those classes. The password is shown once; they can
    change it under My account. Admins can reset passwords.
@@ -66,7 +74,7 @@ Open `https://training.igiver.org/englishbuddypro/admin.php`.
 **Roster-only sign-in (ON by default):** a student can sign in only if they
 are on the Students list. Students who already practised are on it
 automatically; new students must be added first. Admins can switch it off on
-the Students page. Students who were removed are asked to sign in again.
+the Student admin tab. Students who were removed are asked to sign in again.
 
 The old shared teacher passcode no longer opens the dashboard; `teacher.php`
 now needs a login.
@@ -101,7 +109,7 @@ or after a while with nothing clicked (the server's session timeout).
 - The cookie holds a random key; only its hash is stored (`staff_remember`
   table, created automatically). Nothing to set up.
 
-## Student passwords (backend: Students tab)
+## Student passwords (backend: Student admin tab)
 Every student has a 6-character password of capital letters and digits, for
 example `K7M3QP`. Confusing characters (0/O, 1/I/L, 5/S) are never used, and
 capitals don't matter when typing.
@@ -112,8 +120,8 @@ capitals don't matter when typing.
   **Print slips** gives one cut-out slip per student with the app address,
   class code, roll number and password. Pick a class first to get just that
   class. Teachers only get their own classes.
-- **New password** on a student's row makes a new one, shows it, and signs that
-  student's phone out.
+- **New password** on a student's own page (Students tab, tap their tile)
+  makes a new one, shows it, and signs that student's phones out.
 - **Passwords required** (admin only) is **OFF** after deploy, so nobody is
   locked out. With it off, students can still sign in with class code and roll
   number only. Hand out the slips, then turn it **ON**. Phones already signed in
@@ -127,7 +135,7 @@ capitals don't matter when typing.
   `pw_locked_until` columns on `students` and a `student_sessions` table).
   Nothing to run by hand.
 
-**After deploying:** Students tab > pick class > Make missing passwords >
+**After deploying:** Student admin tab > pick class > Make missing passwords >
 Print slips (or Download list) > hand them out > turn on Passwords required.
 
 ## Class leaderboards
@@ -262,7 +270,7 @@ Azure checks are estimated at $1.30 per hour of audio.
   and on this page, so they get noticed and fixed.
 
 ## Student page (backend: click a student's name)
-Click a name on the Students tab, the backend leaderboard or the weekly
+Tap a student's tile on the Students tab, or click a name on the backend leaderboard or the weekly
 winners list. It opens one page for that student (teachers: their own classes
 only):
 1. Class, roll, password, date added, last practice, sign-in state, phones
@@ -279,7 +287,9 @@ only):
    "Mark rewarded" tick.
 8. Recent readings (50, or "Show all") and a CSV download of every reading.
 9. Actions: new password, unlock, sign out of all phones, print this
-   student's slip, change name / roll / class.
+   student's slip, change name / roll / class. Admin only: **Reset progress**
+   (clears practice, points and gifts) and **Delete student**, each with a
+   confirm step.
 10. **Staff notes:** private, never shown to students. Anyone who can see the
     student can add one; you can delete your own (admins any). Deleting a
     student deletes their notes.

@@ -278,7 +278,7 @@ function pc_page_start($title, $active, $me = null) {
 CSS;
   echo "</head>\n<body>\n<div class=\"wrap\">\n";
   if ($me) {
-    $tabs = ['overview' => ['Overview', 'teacher.php'], 'students' => ['Students', 'admin_students.php'], 'leaderboard' => ['Leaderboard', 'admin_leaderboard.php']];
+    $tabs = ['overview' => ['Overview', 'teacher.php'], 'students' => ['Students', 'admin_students.php'], 'stuadmin' => ['Student admin', 'admin_studentadmin.php'], 'leaderboard' => ['Leaderboard', 'admin_leaderboard.php']];
     if (pc_is_admin($me)) $tabs['sentences'] = ['Sentences', 'admin_sentences.php'];
     if (pc_is_admin($me)) $tabs['gifts'] = ['Gifts & points', 'admin_gifts.php'];
     if (pc_is_admin($me)) $tabs['ai'] = ['AI usage', 'admin_ai.php'];

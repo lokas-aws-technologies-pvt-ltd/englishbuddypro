@@ -63,6 +63,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         pc_flash('Saved ' . ($name ?: 'roll ' . $roll) . ' (' . $class . ' · #' . $roll . ').');
       } catch (PDOException $e) { pc_flash('Another student already has roll ' . $roll . ' in ' . $class . '.', 'err'); }
     }
+  } elseif (($do === 'reset' || $do === 'delete') && pc_is_admin($me)) {
+    // admin only: clear practice, points and gifts (reset), or remove the student entirely (delete)
+    $full = $label . ' (' . $s['class_code'] . ' · #' . $s['roll_no'] . ')';
+    $pdo->beginTransaction();
+    $pdo->prepare("DELETE FROM attempts WHERE student_id=?")->execute([$id]);
+    $pdo->prepare("DELETE FROM rewards WHERE student_id=?")->execute([$id]);
+    if ($do === 'delete') {
+      $pdo->prepare("DELETE FROM student_notes WHERE student_id=?")->execute([$id]);
+      $pdo->prepare("DELETE FROM students WHERE id=?")->execute([$id]);
+    }
+    $pdo->commit();
+    if ($do === 'delete') {
+      pc_end_sessions($pdo, $id);
+      pc_flash('Deleted ' . $full . ' and all their practice.');
+      pc_redirect('admin_students.php?class=' . rawurlencode($s['class_code']));
+    }
+    pc_flash('Reset ' . $full . ': practice, points and gifts cleared.');
+  } elseif ($do === 'reset' || $do === 'delete') {
+    pc_flash('Only the admin can reset or delete a student.', 'err');
   } elseif ($do === 'note') {
     $note = trim(str_replace("\r", '', (string)($_POST['note'] ?? '')));
     if ($note === '') pc_flash('Write a note first.', 'err');
@@ -384,7 +403,7 @@ pc_page_start($label, 'students', $me);
       <form method="post" class="inline" onsubmit="return confirm('Make a new password for <?= h(addslashes($label)) ?>? Their phones will be signed out.')"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="newpw"><button class="btn" type="submit">New password</button></form>
       <?php if ($locked || (int)$s['pw_fails'] > 0): ?><form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="unlock"><button class="btn" type="submit">Unlock sign-in</button></form><?php endif; ?>
       <?php if ($phones): ?><form method="post" class="inline" onsubmit="return confirm('Sign <?= h(addslashes($label)) ?> out on every phone?')"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="signout"><button class="btn" type="submit">Sign out all phones</button></form><?php endif; ?>
-      <a class="btn" href="admin_students.php?print=1&amp;class=<?= h(urlencode($s['class_code'])) ?>&amp;id=<?= $id ?>" target="_blank" rel="noopener">Print password slip</a>
+      <a class="btn" href="admin_studentadmin.php?print=1&amp;class=<?= h(urlencode($s['class_code'])) ?>&amp;id=<?= $id ?>" target="_blank" rel="noopener">Print password slip</a>
     </div>
     <form method="post" class="row" style="margin-top:14px">
       <?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="edit">
@@ -393,7 +412,13 @@ pc_page_start($label, 'students', $me);
       <div class="f s"><label class="fl" for="e_class">Class</label><select id="e_class" name="class"><?php foreach ($classOptions as $co): ?><option value="<?= h($co) ?>"<?= $co === $s['class_code'] ? ' selected' : '' ?>><?= h($co) ?></option><?php endforeach; ?></select></div>
       <div><button class="btn primary" type="submit">Save</button></div>
     </form>
-    <p class="hint" style="margin-top:8px">Reset or delete a student on the Students tab.</p>
+    <?php if (pc_is_admin($me)): ?>
+    <div class="acts" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)">
+      <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Reset ' . $label . '? Their practice, points and gifts are cleared. This cannot be undone.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="reset"><button class="btn" type="submit">Reset progress</button></form>
+      <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Delete ' . $label . ' and all their practice? This cannot be undone.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="delete"><button class="btn danger" type="submit">Delete student</button></form>
+    </div>
+    <p class="hint" style="margin-top:8px">Reset progress and Delete are shown only to the admin.</p>
+    <?php endif; ?>
   </div>
 
   <!-- 10. notes -->
