@@ -120,3 +120,88 @@ function pc_rank($list, $key) {
   unset($r);
   return $list;
 }
+
+/* ---------------- weekly winners ----------------
+   When a week (Monday to Sunday) is over, each class's top 3 for that week is saved in
+   weekly_winners, so it can be checked and rewarded later and never changes afterwards.
+   Ties share a place (1, 2, 2, 4), so a week can have more than 3 winners; students with
+   0 points that week are never winners. Runs on the first request after Monday that calls
+   it (the app's rewards.php, the Leaderboard tab), with a lock so it is done once. The
+   first run also saves every earlier week since the class started practising. */
+function pc_save_weekly_winners($pdo) {
+  try {
+    $thisWeek = pc_week_start($pdo);
+    if (pc_setting($pdo, 'winners_saved_for', '') === $thisWeek) return;      // already done this week
+    if ((int)$pdo->query("SELECT GET_LOCK('eb_weekly_winners', 10)")->fetchColumn() !== 1) return;
+    try {
+      if (pc_setting($pdo, 'winners_saved_for', '') === $thisWeek) return;    // done while we waited
+      pc_points_init($pdo);
+      $classes = $pdo->prepare("SELECT s.class_code, MIN(a.created_at) first_at
+                                FROM attempts a JOIN students s ON s.id = a.student_id
+                                WHERE a.created_at < ? GROUP BY s.class_code");
+      $classes->execute([$thisWeek]);
+      foreach ($classes->fetchAll() as $c) {
+        $class = $c['class_code'];
+        $st = $pdo->prepare("SELECT MAX(week_start) FROM weekly_saved WHERE class_code=?");
+        $st->execute([$class]);
+        $saved = $st->fetchColumn();
+        $day = strtotime(substr($c['first_at'], 0, 10));
+        $firstMon = date('Y-m-d', strtotime('-' . (date('N', $day) - 1) . ' days', $day));   // Monday of that week
+        $from = $saved ? date('Y-m-d', strtotime($saved . ' +7 days')) : $firstMon;
+        if ($from >= $thisWeek) continue;
+        $weeks = [];
+        for ($w = $from; $w < $thisWeek; $w = date('Y-m-d', strtotime($w . ' +7 days'))) $weeks[] = $w;
+        pc_save_class_weeks($pdo, $class, $weeks);
+      }
+      pc_set_setting($pdo, 'winners_saved_for', $thisWeek);
+    } finally {
+      $pdo->query("SELECT RELEASE_LOCK('eb_weekly_winners')");
+    }
+  } catch (Throwable $e) { /* never break the page; tried again on the next request */ }
+}
+function pc_save_class_weeks($pdo, $class, $weeks) {
+  $st = $pdo->prepare("SELECT id, roll_no, name FROM students WHERE class_code=?");
+  $st->execute([$class]);
+  $students = $st->fetchAll();
+  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.created_at
+                       FROM attempts a JOIN students s ON s.id = a.student_id
+                       WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
+  $st->execute([$class, date('Y-m-d', strtotime(end($weeks) . ' +7 days'))]);
+  $by = [];
+  foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
+  $totalBefore = function ($rows, $day) {
+    return pc_compute(array_values(array_filter($rows, function ($r) use ($day) { return $r['created_at'] < $day; })))['total'];
+  };
+  $ins  = $pdo->prepare("INSERT IGNORE INTO weekly_winners (class_code, week_start, rank_no, student_id, roll_no, name, points) VALUES (?,?,?,?,?,?,?)");
+  $done = $pdo->prepare("INSERT IGNORE INTO weekly_saved (class_code, week_start) VALUES (?,?)");
+  foreach ($weeks as $w) {
+    $end = date('Y-m-d', strtotime($w . ' +7 days'));
+    $list = [];
+    foreach ($students as $s) {
+      $rows = $by[(int)$s['id']] ?? [];
+      $pts = $rows ? max(0, $totalBefore($rows, $end) - $totalBefore($rows, $w)) : 0;
+      if ($pts > 0) $list[] = ['id'=>(int)$s['id'], 'roll_no'=>$s['roll_no'], 'name'=>(string)$s['name'], 'wk'=>$pts];
+    }
+    $pdo->beginTransaction();
+    foreach (pc_rank($list, 'wk') as $r) {
+      if ($r['rank'] > 3) break;
+      $ins->execute([$class, $w, $r['rank'], $r['id'], $r['roll_no'], $r['name'] !== '' ? $r['name'] : null, $r['points']]);
+    }
+    $done->execute([$class, $w]);
+    $pdo->commit();
+  }
+}
+/* Saved winners of one class, newest week first: [week_start => [rows...]]. $limitWeeks 0 = all. */
+function pc_weekly_winners($pdo, $class, $limitWeeks = 0) {
+  $sql = "SELECT w.*, s.week_start AS wk FROM weekly_saved s
+          LEFT JOIN weekly_winners w ON w.class_code = s.class_code AND w.week_start = s.week_start
+          WHERE s.class_code=? ORDER BY s.week_start DESC, w.rank_no, w.roll_no";
+  $st = $pdo->prepare($sql); $st->execute([$class]);
+  $out = [];
+  foreach ($st->fetchAll() as $r) {
+    if (!isset($out[$r['wk']])) { if ($limitWeeks && count($out) >= $limitWeeks) break; $out[$r['wk']] = []; }
+    if ($r['id'] !== null) $out[$r['wk']][] = $r;
+  }
+  return $out;
+}
+

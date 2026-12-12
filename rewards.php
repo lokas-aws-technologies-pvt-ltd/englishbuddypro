@@ -3,7 +3,8 @@
  * English Buddy - scratch-card rewards (in-app rewards only).
  * ---------------------------------------------------------------------------
  * POST JSON  { class_code, roll_no, token, action: "status" | "scratch" | "leaderboard", card_no? }
- * "leaderboard": the student's own class, this week and all time (points_lib.php).
+ * "leaderboard": the student's own class, this week and all time (points_lib.php),
+ *   plus last week's saved top 3 (last_week: { week_start, rows } or null).
  * The status also carries the student's own progress (streak, last 7 days).
  *
  * Points and card unlocks are worked out HERE, from the attempts log.php saved,
@@ -261,7 +262,16 @@ try {
       }
       return ['rows'=>$rows, 'me'=>$me];
     };
-    echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all')]);
+    pc_save_weekly_winners($pdo);   // last week's top 3, saved once after Monday
+    $lastWeek = null;
+    $lw = date('Y-m-d', strtotime($weekStart . ' -7 days'));
+    $st = $pdo->prepare("SELECT rank_no, student_id, roll_no, name, points FROM weekly_winners WHERE class_code=? AND week_start=? ORDER BY rank_no, roll_no");
+    $st->execute([$cls, $lw]);
+    $wr = [];
+    foreach ($st->fetchAll() as $r)
+      $wr[] = ['rank'=>(int)$r['rank_no'], 'name'=>($r['name'] !== null && $r['name'] !== '') ? $r['name'] : 'Roll ' . $r['roll_no'], 'roll'=>$r['roll_no'], 'points'=>(int)$r['points'], 'me'=>(int)$r['student_id'] === $sid];
+    if ($wr) $lastWeek = ['week_start'=>$lw, 'rows'=>$wr];
+    echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all'), 'last_week'=>$lastWeek]);
     exit;
   }
 

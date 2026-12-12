@@ -154,6 +154,25 @@ Top 3 get 🥇 🥈 🥉 and gold, silver and bronze rows. Equal points share a 
 - Nothing to set up. New files: `points_lib.php`, `admin_leaderboard.php`
   (both in `.cpanel.yml`).
 
+### Weekly winners (saved every Monday)
+- When a week (Monday to Sunday) is over, each class's **top 3 for that week is
+  saved** in the `weekly_winners` table. It never changes afterwards, even if
+  students are deleted or the points rules change. Ties share a place, so a
+  week can have more than 3 winners (1, 2, 3, 3). Students with 0 points that
+  week are never winners.
+- It is saved by the first visit after Monday (a student opening the
+  leaderboard in the app, or anyone opening the Leaderboard tab). No scheduled
+  task needed. The first time, every earlier week since the class started is
+  saved too.
+- **Backend: Leaderboard tab, "Weekly winners".** Weeks newest first (8 shown,
+  "Show all" for the rest), with **Mark rewarded** next to each winner. The
+  tick saves the date and who ticked it; **Undo** removes it. Teachers see and
+  tick their own classes, the admin all. **Download winners (CSV)** has every
+  week for the classes you can see, with the rewarded date and name.
+- **Students (app):** the leaderboard card shows "Last week's top 3" for their
+  class, with "You" on their own name.
+- Tables `weekly_winners` and `weekly_saved` are created automatically.
+
 ## Sentences (backend: Sentences tab, admin only)
 The app loads its sentences from the server (`library.php`), in the order set
 here. The first time, the original 25 are loaded with their existing audio.

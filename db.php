@@ -206,6 +206,30 @@ function pc_ensure_schema($pdo){
     UNIQUE KEY uniq_token (token_hash),
     KEY idx_student (student_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+  // weekly top 3 of each class, saved when the week is over (points_lib.php), plus who was rewarded
+  $pdo->exec("CREATE TABLE IF NOT EXISTS weekly_winners (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    class_code  VARCHAR(40) NOT NULL,
+    week_start  DATE NOT NULL,
+    rank_no     TINYINT NOT NULL,
+    student_id  INT NULL,
+    roll_no     VARCHAR(40) NOT NULL,
+    name        VARCHAR(80) NULL,
+    points      INT NOT NULL,
+    rewarded_at DATETIME NULL,
+    rewarded_by VARCHAR(120) NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_winner (class_code, week_start, roll_no),
+    KEY idx_week (week_start)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  // which class-weeks are saved (also weeks with no winners), so each is saved once
+  $pdo->exec("CREATE TABLE IF NOT EXISTS weekly_saved (
+    class_code VARCHAR(40) NOT NULL,
+    week_start DATE NOT NULL,
+    saved_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (class_code, week_start)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 
 /* ---------------- student passwords and phone sign-in ---------------- */
