@@ -61,7 +61,9 @@ Open `https://training.igiver.org/englishbuddypro/admin.php`.
    before), with days practised and average score on each tile:
    **green** = practised on 3+ days and average 6.5+; **red** = no reading
    in 7 days, or average below 5; **amber** = in between; **grey** = never
-   started. A legend shows how many are in each colour. (The three numbers
+   started. A legend shows how many are in each colour. Tiles are sorted
+   worst first: grey, red, amber, green; within a colour, no practice in 7
+   days first, then the lowest average. (The three numbers
    are at the top of `admin_students.php`.) Name, roll and class are changed there (history moves with the
    student). **Reset progress** and **Delete** are on the student page,
    admin only.

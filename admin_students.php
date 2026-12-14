@@ -11,6 +11,7 @@
  *   red   - no reading in the last 7 days, or average score below 5
  *   green - practised on 3 or more of the 7 days and average 6.5 or more
  *   amber - everything else
+ * Tiles are sorted worst first: grey, red, amber, green (see below).
  * Adding students, sign-in switches, passwords, CSV and slips are on the
  * Student admin tab (admin_studentadmin.php).
  * ---------------------------------------------------------------------------
@@ -62,6 +63,15 @@ if ($pick !== '') {
 $legend = ['green' => 0, 'amber' => 0, 'red' => 0, 'grey' => 0];
 foreach ($students as &$s) { [$s['col'], $s['line']] = st_status($s); $legend[$s['col']]++; }
 unset($s);
+/* Worst first: not started, then red, amber, green. Within a colour: no practice in
+   7 days first, then the lowest average, then the fewest days, then roll number. */
+$rank = ['grey' => 0, 'red' => 1, 'amber' => 2, 'green' => 3];
+foreach ($students as $i => &$s) $s['pos'] = $i;
+unset($s);
+usort($students, function ($a, $b) use ($rank) {
+  $avg = function ($r) { return ((int)$r['days7'] === 0 || $r['avg7'] === null) ? -1.0 : (float)$r['avg7']; };
+  return [$rank[$a['col']], $avg($a), (int)$a['days7'], $a['pos']] <=> [$rank[$b['col']], $avg($b), (int)$b['days7'], $b['pos']];
+});
 $counts = [];
 if ($pick === '' && $classOptions) {
   [$w, $p] = pc_class_where($me, 's');
