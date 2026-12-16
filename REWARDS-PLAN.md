@@ -29,6 +29,30 @@ Proposed split for one college (the other mirrors it):
 | Reserve (missed week, delivery) | | | Rs 590 | 4% |
 | **Total** | | | **Rs 15,000** | |
 
+## 2b. Effort stars (agreed in principle, 16 Dec 2026)
+For students who keep trying but are not weekly toppers or mastering many sentences.
+
+- **Every week:** the **top 3 by points** get a physical gift (amounts in section 2).
+  **Everyone else who practised on at least 5 days that week** gets a **star**.
+- A "day" counts if the student did at least 3 proper readings that day (readings too
+  short or empty to score do not count, so tapping through does not earn a star).
+- Stars are **stickers** stuck on the back of an **English Buddy certificate**, handed
+  out by the teacher. Suggest giving the certificate at the start, with the empty star
+  spaces printed, so students see the goal from day one.
+- App: shows "Stars: 4 · Practised 3 of 5 days this week" and "You earned a star!
+  Collect it from your teacher."
+- Backend: a "Stars due this week" list per class with a "Handed over" tick (like the
+  weekly winners), so the teacher knows whom to give a sticker.
+- Cost: stickers + one printed certificate per student, about Rs 50-80 each
+  (about Rs 1,500-2,000 per college), found by trimming the weekly gifts or reserve.
+- Optional: a monthly **Most improved** prize (biggest rise in a student's own average
+  score), about Rs 150 per college per month.
+
+**Certificate levels (proposed):** at the end of the programme the certificate shows
+a level by stars collected, so a student who stops part-way still has something to
+show. With about 21 weeks left, a student can earn up to about 21 stars, so
+suggested levels: **Bronze 5+ stars, Silver 10+, Gold 15+**.
+
 ## 3. What would be built (after confirmation)
 1. Sentences tab: a set number (1-4) per sentence, opening date per set, and
    challenge sentences.
@@ -55,9 +79,18 @@ Proposed split for one college (the other mirrors it):
    prizes, or retire?
 8. **Colleges:** is each college exactly one class code, or can a college have several
    class codes that share one leaderboard and one budget?
+9. **Stars for the weekly top 3:** do the top 3 also get a star (if they practised 5+
+   days), or only the gift?
+10. **Star threshold:** 5 practice days in the week (3+ proper readings a day). Too high
+    for struggling students? Alternative: 4 days.
+11. **Certificate:** how many star spaces (about 21 weeks left, so up to ~21 stars)?
+    Use Bronze / Silver / Gold levels (5 / 10 / 15 stars)?
+12. **Scratch cards:** retire them now that stars exist (see point 7)?
+13. **Most improved** monthly prize: yes or no?
 
 ## 5. Decision log
 | Date | Decision |
 |---|---|
 | 16 Dec 2026 | Pause = no new sentences, not no points: revision points continue, plus 5 challenge sentences. No finisher bonus. |
 | 16 Dec 2026 | Budget is Rs 15,000 per college. |
+| 16 Dec 2026 | Effort stars: weekly top 3 get a gift; everyone else who practised 5+ days that week gets a star sticker for their certificate. |
