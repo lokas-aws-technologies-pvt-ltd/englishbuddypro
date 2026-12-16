@@ -29,29 +29,58 @@ Proposed split for one college (the other mirrors it):
 | Reserve (missed week, delivery) | | | Rs 590 | 4% |
 | **Total** | | | **Rs 15,000** | |
 
-## 2b. Effort stars (agreed in principle, 16 Dec 2026)
+## 2b. Effort stars (agreed, 16 Dec 2026)
 For students who keep trying but are not weekly toppers or mastering many sentences.
 
-- **Every week:** the **top 3 by points** get a physical gift (amounts in section 2).
-  **Everyone else who practised on at least 5 days that week** gets a **star**.
-- A "day" counts if the student did at least 3 proper readings that day (readings too
-  short or empty to score do not count, so tapping through does not earn a star).
-- Stars are **stickers** stuck on the back of an **English Buddy certificate**, handed
-  out by the teacher. Suggest giving the certificate at the start, with the empty star
-  spaces printed, so students see the goal from day one.
-- App: shows "Stars: 4 · Practised 3 of 5 days this week" and "You earned a star!
+**The rule: at most one star per student per week.**
+- A student earns the week's star by **either**:
+  - practising on **at least 4 days** that week, **or**
+  - finishing in the **weekly top 3** (they also get the gift from section 2).
+  Doing both still gives **one** star, not two.
+- A practice "day" counts if the student **attempted at least 3 sentences** that day,
+  each a proper scored reading (readings too short or empty to score do not count, so
+  tapping through does not earn a star).
+- **Monthly top 5:** each gets **one extra star** that month (on top of the weekly stars).
+- Most a student can earn: about **21 weekly + 4 monthly = 25 stars**.
+
+**Example week:**
+
+| Student | That week | Gift | Star |
+|---|---|---|---|
+| Priya | 1st place, practised 6 days | Yes | 1 |
+| Kiran | 3rd place, practised 3 days | Yes | 1 (top place counts) |
+| Ravi | 4 days, not top 3 | No | 1 |
+| Meena | 4 days, low scores | No | 1 |
+| Arjun | 3 days | No | 0 |
+
+**Certificate:** stars are **stickers** stuck on a printed **Certificate of Effort**
+(A4 landscape), given at the start so students see the goal from day one. It has
+**3 rows of 10 star spots** (30 in all): Bronze row = stars 1-10, Silver row = 11-20,
+Gold row = 21-30. Name, class, roll no., college, programme dates, and signature lines
+for the class teacher and programme lead.
+
+**Levels** (ticked by the teacher on 15 May):
+
+| Stars | Level |
+|---|---|
+| 10 | Bronze (first row full) |
+| 20 | Silver (second row full) |
+| 21 or more | Gold |
+
+**Why one star a week:** toppers are not rewarded twice for the same week (they already
+get the gift); about 21 of the 25 possible stars come from regular practice, so a weak
+student who turns up every week can reach Silver or Gold; the 30 spots never run out;
+teachers tick yes or no per student per week.
+
+- App: shows "Stars: 4 · Practised 2 of 4 days this week" and "You earned a star!
   Collect it from your teacher."
-- Backend: a "Stars due this week" list per class with a "Handed over" tick (like the
-  weekly winners), so the teacher knows whom to give a sticker.
+- Backend: a "Stars due" list per class (weekly stars and monthly extra stars) with a
+  "Handed over" tick (like the weekly winners), so the teacher knows whom to give a
+  sticker.
 - Cost: stickers + one printed certificate per student, about Rs 50-80 each
   (about Rs 1,500-2,000 per college), found by trimming the weekly gifts or reserve.
 - Optional: a monthly **Most improved** prize (biggest rise in a student's own average
   score), about Rs 150 per college per month.
-
-**Certificate levels (proposed):** at the end of the programme the certificate shows
-a level by stars collected, so a student who stops part-way still has something to
-show. With about 21 weeks left, a student can earn up to about 21 stars, so
-suggested levels: **Bronze 5+ stars, Silver 10+, Gold 15+**.
 
 ## 3. What would be built (after confirmation)
 1. Sentences tab: a set number (1-4) per sentence, opening date per set, and
@@ -79,12 +108,11 @@ suggested levels: **Bronze 5+ stars, Silver 10+, Gold 15+**.
    prizes, or retire?
 8. **Colleges:** is each college exactly one class code, or can a college have several
    class codes that share one leaderboard and one budget?
-9. **Stars for the weekly top 3:** do the top 3 also get a star (if they practised 5+
-   days), or only the gift?
-10. **Star threshold:** 5 practice days in the week (3+ proper readings a day). Too high
-    for struggling students? Alternative: 4 days.
-11. **Certificate:** how many star spaces (about 21 weeks left, so up to ~21 stars)?
-    Use Bronze / Silver / Gold levels (5 / 10 / 15 stars)?
+9. ~~Stars for the weekly top 3~~ Decided: one star a week at most (section 2b).
+10. ~~Star threshold~~ Decided: 4 practice days, 3 sentences attempted a day.
+    Still to confirm: must the 3 be **different** sentences, or does reading the same
+    sentence 3 times count?
+11. ~~Certificate~~ Decided: 3 rows of 10 spots; Bronze 10, Silver 20, Gold 21+.
 12. **Scratch cards:** retire them now that stars exist (see point 7)?
 13. **Most improved** monthly prize: yes or no?
 
@@ -94,3 +122,4 @@ suggested levels: **Bronze 5+ stars, Silver 10+, Gold 15+**.
 | 16 Dec 2026 | Pause = no new sentences, not no points: revision points continue, plus 5 challenge sentences. No finisher bonus. |
 | 16 Dec 2026 | Budget is Rs 15,000 per college. |
 | 16 Dec 2026 | Effort stars: weekly top 3 get a gift; everyone else who practised 5+ days that week gets a star sticker for their certificate. |
+| 16 Dec 2026 | Stars changed: one star per week at most, for 4+ practice days (3 sentences attempted a day) or a weekly top-3 place; monthly top 5 get one extra star. Certificate: 3 rows of 10 (30 spots); levels Bronze 10, Silver 20, Gold 21+. |
