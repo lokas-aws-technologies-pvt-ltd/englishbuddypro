@@ -64,7 +64,7 @@ Open `https://training.igiver.org/englishbuddypro/admin.php`.
    started. A legend shows how many are in each colour. Tiles are sorted
    worst first: grey, red, amber, green; within a colour, no practice in 7
    days first, then the lowest average. (The three numbers
-   are at the top of `admin_students.php`.) Name, roll and class are changed there (history moves with the
+   are `PC_TILE_*` at the end of `points_lib.php`.) Name, roll and class are changed there (history moves with the
    student). **Reset progress** and **Delete** are on the student page,
    admin only.
    **Student admin:** the admin adds students one at a time, or pastes /
@@ -326,6 +326,38 @@ leaderboard (`points_lib.php`), so they always agree.
    test is a real check (a fraction of a cent, or a few seconds of Azure F0's
    free hours) and is logged as "engine test".
 4. **Settings:** every stored setting, read-only, with its meaning.
+
+## Read-only data access (`data_api.php`, for reports and assistants)
+A key-protected address that returns the app's data as JSON, for a scheduled
+report or an assistant that cannot sign in to the backend. **It only reads:**
+the database connection is put in read-only mode (the database itself refuses
+any write), GET only, and none of the app's set-up or "save the weekly
+winners" steps run there.
+
+**The key:** Developer tab (admin only) > **5 · Data access key** > **Make a
+key**. The key is shown **once**; copy it then. Only its SHA-256 fingerprint is
+stored (in the database, `app_settings` row `data_api_key`); it is not in git
+or `config.php`, and nobody can read it back. **Make a new key** replaces it
+(the old one stops working at once); **Turn off** ends access. Until a key is
+made, the address answers 403.
+
+Send the key as `?key=...`, or in a header `X-Api-Key: ...` or
+`Authorization: Bearer ...` (a header keeps it out of server logs).
+
+| Address | Gives |
+|---|---|
+| `data_api.php` | what is available |
+| `?r=leaderboard&class=MJC&period=week` | This week board (also `all`, `lastweek`, or `&week=2026-12-07`); leave out class for every class |
+| `?r=winners[&class=MJC]` | saved weekly winners with the rewarded tick; if last week is not saved yet, its top 3 is worked out (`"saved": false`) |
+| `?r=students[&class=MJC]` | roster with readings, last practice, points, ranks, tile colour |
+| `?r=student&id=3` | one student, every reading, gift cards, weekly wins |
+| `?r=readings`, `?r=ai_calls` | with `&from=`, `&to=` (dates), `&limit=`, `&offset=` |
+| `?r=classes`, `?r=table&name=attempts` | class list; any app table |
+
+**Never returned:** staff password hashes, sign-in tokens (`student_sessions`,
+`staff_remember`), the engine-test key, the data key's fingerprint.
+**Off unless ticked** on the Developer tab: student passwords, private staff
+notes.
 
 ## Student progress view
 The "My progress" link under the gift opens the student's day streak, best

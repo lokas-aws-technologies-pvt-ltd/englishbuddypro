@@ -397,3 +397,24 @@ function pc_status($pdo, $sid, $name) {
     'unlocks'=>['themes'=>$themes, 'badges'=>$badges, 'title'=>$title, 'stars'=>$stars],
   ];
 }
+
+/* ---------------- Students tiles: colour from the last 7 days ---------------- */
+const PC_TILE_GREEN_DAYS = 3;     // days practised in the last 7 for green
+const PC_TILE_GREEN_AVG  = 6.5;   // average score (out of 10) for green
+const PC_TILE_RED_AVG    = 5.0;   // average below this is red
+
+/* A student's colour on the backend's Students tiles (and the data API), from the last
+   7 days (today and the 6 days before). $r needs total (readings ever), days7 (days
+   practised in the last 7) and avg7 (average overall score in the last 7 days, or null).
+   Returns [colour, short line]: grey = never practised; red = no reading in 7 days or
+   average below PC_TILE_RED_AVG; green = PC_TILE_GREEN_DAYS+ days and average
+   PC_TILE_GREEN_AVG+; amber = everything else. */
+function pc_tile_status($r) {
+  $days = (int)$r['days7']; $avg = $r['avg7'] !== null ? (float)$r['avg7'] : null;
+  if ((int)$r['total'] === 0) return ['grey', 'Not started'];
+  if ($days === 0) return ['red', 'Not practised in 7 days'];
+  $line = $days . ' day' . ($days === 1 ? '' : 's') . ($avg !== null ? ' · avg ' . number_format($avg, 1) : '');
+  if ($avg !== null && $avg < PC_TILE_RED_AVG) return ['red', $line];
+  if ($days >= PC_TILE_GREEN_DAYS && $avg !== null && $avg >= PC_TILE_GREEN_AVG) return ['green', $line];
+  return ['amber', $line];
+}

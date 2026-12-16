@@ -13,6 +13,11 @@
     Require all denied
 </Files>
 
+# data_api.php: let PHP see an "Authorization: Bearer <key>" header (some hosts drop it)
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
 # Older Apache 2.2 hosts: use this block instead of the one above.
 #   <Files "config.php">
 #     Order allow,deny

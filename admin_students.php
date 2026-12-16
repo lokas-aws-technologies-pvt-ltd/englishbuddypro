@@ -17,27 +17,13 @@
  * ---------------------------------------------------------------------------
  */
 require __DIR__ . '/admin_lib.php';
+require_once __DIR__ . '/points_lib.php';
 $me  = pc_require_login();
 $pdo = pc_db();
 
 /* Old links to the password list / slips now live on Student admin. */
 if (isset($_GET['download']) || isset($_GET['print'])) {
   pc_redirect('admin_studentadmin.php?' . http_build_query(array_intersect_key($_GET, array_flip(['download', 'print', 'class', 'id']))));
-}
-
-const ST_GREEN_DAYS = 3;     // days practised in the last 7 for green
-const ST_GREEN_AVG  = 6.5;   // average score (out of 10) for green
-const ST_RED_AVG    = 5.0;   // average below this is red
-
-/* The tile's colour and its small line, from the last 7 days. */
-function st_status($r) {
-  $days = (int)$r['days7']; $avg = $r['avg7'] !== null ? (float)$r['avg7'] : null;
-  if ((int)$r['total'] === 0) return ['grey', 'Not started'];
-  if ($days === 0) return ['red', 'Not practised in 7 days'];
-  $line = $days . ' day' . ($days === 1 ? '' : 's') . ($avg !== null ? ' · avg ' . number_format($avg, 1) : '');
-  if ($avg !== null && $avg < ST_RED_AVG) return ['red', $line];
-  if ($days >= ST_GREEN_DAYS && $avg !== null && $avg >= ST_GREEN_AVG) return ['green', $line];
-  return ['amber', $line];
 }
 
 $isAdmin = pc_is_admin($me);
@@ -61,7 +47,7 @@ if ($pick !== '') {
   $students = $st->fetchAll();
 }
 $legend = ['green' => 0, 'amber' => 0, 'red' => 0, 'grey' => 0];
-foreach ($students as &$s) { [$s['col'], $s['line']] = st_status($s); $legend[$s['col']]++; }
+foreach ($students as &$s) { [$s['col'], $s['line']] = pc_tile_status($s); $legend[$s['col']]++; }
 unset($s);
 /* Worst first: not started, then red, amber, green. Within a colour: no practice in
    7 days first, then the lowest average, then the fewest days, then roll number. */
@@ -142,7 +128,7 @@ pc_page_start('Students', 'students', $me);
       <span><i style="background:#d14343"></i>Needs attention <b><?= $legend['red'] ?></b></span>
       <span><i style="background:#a7a39b"></i>Not started <b><?= $legend['grey'] ?></b></span>
     </div>
-    <p class="hint" style="margin:-4px 0 10px">Last 7 days. Green: practised on <?= ST_GREEN_DAYS ?>+ days with average <?= ST_GREEN_AVG ?>+. Red: no practice, or average below <?= number_format(ST_RED_AVG, 0) ?>. Amber: in between.</p>
+    <p class="hint" style="margin:-4px 0 10px">Last 7 days. Green: practised on <?= PC_TILE_GREEN_DAYS ?>+ days with average <?= PC_TILE_GREEN_AVG ?>+. Red: no practice, or average below <?= number_format(PC_TILE_RED_AVG, 0) ?>. Amber: in between.</p>
     <div class="tiles" id="s_tiles">
       <?php foreach ($students as $s): ?>
         <a class="tile <?= $s['col'] ?>" href="admin_student.php?id=<?= (int)$s['id'] ?>" data-find="<?= h(mb_strtolower(($s['name'] ?? '') . ' #' . $s['roll_no'])) ?>" data-roll="<?= h(mb_strtolower($s['roll_no'])) ?>">

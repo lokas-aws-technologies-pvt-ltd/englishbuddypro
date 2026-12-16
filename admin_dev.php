@@ -11,6 +11,9 @@
  *    voice, sends it to score_gemini.php or score.php with a one-time key, and
  *    shows the result. No student audio. A passed test ends that engine's rest.
  * 4. Settings: every stored app setting, read-only.
+ * 5. Data access key for data_api.php (read-only JSON for reports and
+ *    assistants): create (shown once, only its SHA-256 is stored), turn off,
+ *    and whether student passwords and private staff notes are included.
  * ---------------------------------------------------------------------------
  */
 require __DIR__ . '/admin_lib.php';
@@ -65,6 +68,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'test') {
   pc_redirect('admin_dev.php#tests');
 }
 $test = $_SESSION['dev_test'] ?? null; unset($_SESSION['dev_test']);
+
+/* ---------------- 5. data access key (data_api.php) ---------------- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['do'] ?? '', ['apikey', 'apioff', 'apiopts'], true)) {
+  pc_csrf_check();
+  $do = $_POST['do'];
+  if ($do === 'apikey') {
+    $key = bin2hex(random_bytes(24));                              // 48 characters
+    pc_set_setting($pdo, 'data_api_key', hash('sha256', $key));    // only the fingerprint is kept
+    pc_set_setting($pdo, 'data_api_key_made', date('Y-m-d H:i:s') . ' by ' . ($me['name'] ?: $me['username']));
+    $_SESSION['dev_newkey'] = $key;                                // shown once, on the next page
+  } elseif ($do === 'apioff') {
+    pc_set_setting($pdo, 'data_api_key', '');
+    pc_set_setting($pdo, 'data_api_key_made', '');
+    pc_flash('Data access is off. The old key no longer works.');
+  } else {
+    pc_set_setting($pdo, 'data_api_passwords', !empty($_POST['passwords']) ? '1' : '0');
+    pc_set_setting($pdo, 'data_api_notes', !empty($_POST['notes']) ? '1' : '0');
+    pc_flash('Saved what the data key can read.');
+  }
+  pc_redirect('admin_dev.php#data');
+}
+$newKey = $_SESSION['dev_newkey'] ?? null; unset($_SESSION['dev_newkey']);
+$apiOn = (string)pc_setting($pdo, 'data_api_key', '') !== '';
+$apiMade = (string)pc_setting($pdo, 'data_api_key_made', '');
+$apiPw = pc_setting($pdo, 'data_api_passwords', '0') === '1';
+$apiNotes = pc_setting($pdo, 'data_api_notes', '0') === '1';
+$apiUrl = dev_base_url() . 'data_api.php';
 
 /* ---------------- 1. system health ---------------- */
 $ver = null;
@@ -127,9 +157,9 @@ $lq = function ($d, $pg = 1) use ($today) {
 };
 
 /* ---------------- 4. settings ---------------- */
-$settings = $pdo->query("SELECT k, v FROM app_settings WHERE k <> 'ai_test_key' ORDER BY k")->fetchAll();
+$settings = $pdo->query("SELECT k, v FROM app_settings WHERE k NOT IN ('ai_test_key', 'data_api_key') ORDER BY k")->fetchAll();
 $about = [
-  'ai_enabled' => 'AI checks on (1) or off (0)', 'ai_engine' => 'Pronunciation check engine', 'ai_monthly_limit' => 'Monthly AI limit, USD (0 = none)',
+  'ai_enabled' => 'AI checks on (1) or off (0)', 'data_api_key_made' => 'When the data access key was made, and by whom', 'data_api_passwords' => 'Data key includes student passwords (1 = yes)', 'data_api_notes' => 'Data key includes private staff notes (1 = yes)', 'ai_engine' => 'Pronunciation check engine', 'ai_monthly_limit' => 'Monthly AI limit, USD (0 = none)',
   'ai_student_daily' => 'AI checks per student per day (0 = none)', 'ai_rest_until_gemini' => 'Google resting until (time)', 'ai_rest_until_azure' => 'Azure resting until (time)',
   'student_passwords' => 'Passwords required (1 = yes)', 'roster_only' => 'Only students on the roster can sign in', 'tz_india' => 'India time move done',
   'schema_student_pw' => 'Set-up step done', 'schema_ai_calls2' => 'Set-up step done', 'winners_saved_for' => 'Weekly winners saved before this week',
@@ -259,6 +289,33 @@ pc_page_start('Developer', 'dev', $me);
             <td class="hint" data-l=""><?= h($about[$s['k']] ?? '') ?></td></tr>
       <?php endforeach; ?>
     </tbody></table>
+  </div>
+
+  <div class="card" id="data">
+    <div class="section-t">5 · Data access key (read-only)</div>
+    <p class="hint" style="margin-top:0">For reports and assistants that cannot sign in here: <span class="mono"><?= h($apiUrl) ?></span> returns the app's data as JSON (leaderboards, weekly winners, students, readings, AI checks, any table). It only reads: the database connection is read-only and nothing is ever changed. Never included: staff password hashes, sign-in tokens, the engine-test key.</p>
+    <?php if ($newKey): ?>
+      <div class="flash ok" style="margin:10px 0">
+        <b>Your new key, shown only this once.</b> Copy it now and keep it somewhere safe; it cannot be shown again (only a fingerprint is stored). Anyone with it can read all the data below.
+        <div class="mono" style="margin:8px 0;font-size:15px;word-break:break-all;user-select:all"><?= h($newKey) ?></div>
+        Use it as <span class="mono">?key=…</span> on the address, or send it in a header: <span class="mono">X-Api-Key</span> or <span class="mono">Authorization: Bearer</span>. A header is safer: addresses can end up in server logs.
+      </div>
+    <?php endif; ?>
+    <table class="list cards"><tbody>
+      <tr><td><b>Status</b></td><td data-l=""><?= $apiOn ? yn(true, 'on' . ($apiMade !== '' ? ' · key made ' . $apiMade : '')) : yn(false, '', 'off (no key)') ?></td></tr>
+    </tbody></table>
+    <div class="row" style="margin-top:10px">
+      <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode($apiOn ? 'Make a new key? The old key stops working at once.' : 'Make a data access key? Anyone who has it can read all the app data.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="do" value="apikey"><button class="btn primary" type="submit"><?= $apiOn ? 'Make a new key' : 'Make a key' ?></button></form>
+      <?php if ($apiOn): ?><form method="post" class="inline" onsubmit="return confirm('Turn data access off? The key stops working at once.')"><?= pc_csrf_field() ?><input type="hidden" name="do" value="apioff"><button class="btn danger" type="submit">Turn off</button></form><?php endif; ?>
+    </div>
+    <form method="post" style="margin-top:14px">
+      <?= pc_csrf_field() ?><input type="hidden" name="do" value="apiopts">
+      <div class="section-t">Also include (off unless you tick)</div>
+      <label style="display:block;margin:6px 0"><input type="checkbox" name="passwords" value="1"<?= $apiPw ? ' checked' : '' ?>> Student passwords (the 6-character sign-in passwords)</label>
+      <label style="display:block;margin:6px 0"><input type="checkbox" name="notes" value="1"<?= $apiNotes ? ' checked' : '' ?>> Private staff notes on students</label>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    <p class="hint" style="margin-top:10px">Try: <span class="mono">data_api.php?r=leaderboard&amp;class=MJC&amp;period=week</span> · <span class="mono">?r=winners</span> · <span class="mono">?r=leaderboard&amp;period=all</span> · <span class="mono">?r=help</span> lists everything.</p>
   </div>
 </div>
 <?php pc_page_end();

@@ -18,6 +18,7 @@ deployment:
     - /bin/cp -f admin_lib.php $DEPLOYPATH
     - /bin/cp -f admin_students.php $DEPLOYPATH
     - /bin/cp -f admin_studentadmin.php $DEPLOYPATH
+    - /bin/cp -f data_api.php $DEPLOYPATH
     - /bin/cp -f admin_users.php $DEPLOYPATH
     - /bin/cp -f admin_gifts.php $DEPLOYPATH
     - /bin/cp -f ai_lib.php $DEPLOYPATH
