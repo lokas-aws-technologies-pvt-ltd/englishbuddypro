@@ -153,17 +153,25 @@ prizes do not change.
 - Azure charges by the second of audio, so longer sentences cost more per check.
 - A sentence is worth 50 points in every set, easy or hard (owner: do not change points).
 
-## 9. Open points (the owner has not decided)
-1. **Which AI engine is the single judge** for the whole programme (suggested: Azure,
-   with the other engine only as backup). Needed so prizes are fair.
-2. **Do points restart from zero** when the new rules begin, or are old points kept?
-3. ~~Harder sentences, and when sets open~~ Decided: see section 8. Still to do: the
-   trainer's review of Sets 2-5, then drafting Sets 6-12.
-4. **In-app scratch cards:** keep or retire now that stars exist?
-5. **Start date** for stars and weekly awards (week of 21 Dec was assumed).
-6. **Colleges and class codes:** is each college one class code, or can several class
+## 9. Open points
+Settled on 17 Dec 2026:
+1. ~~AI judge~~ **Azure** is the single judge for passing and mastering. Gemini is
+   only a backup and should not decide points.
+2. ~~Old points~~ **Points restart from zero on Mon 21 Dec 2026.** The winners of the
+   week ended Sun 13 Dec and the week ending Sun 20 Dec (old rules) stay recorded in
+   the database, **visible only to admin and teacher logins**, not to students.
+3. ~~Harder sentences~~ See section 8.
+4. ~~Scratch cards~~ **Retired.** Stars and the certificate replace them.
+5. ~~Start date~~ Stars and weekly awards start **when the build is live** (first full
+   week after it).
+
+Still open:
+6. **Timing.** Points restart on 21 Dec, but the new rules are not built. Either the
+   first part of the build is live by 21 Dec, or the restart date moves. The owner has
+   not yet given the go-ahead to build.
+7. **Colleges and class codes:** is each college one class code, or can several class
    codes share one leaderboard and one budget?
-7. Should the phone score later be made stricter (check the words, not only speed)?
+8. Should the phone score later be made stricter (check the words, not only speed)?
 
 ## 10. What would be built (after the go-ahead)
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
@@ -201,4 +209,5 @@ the three awards, read out all star earners, tick "Handed over".
 | 17 Dec 2026 | Bands by last sticker: Bronze 5-10, Silver 11-20, Gold 21+. Final prizes by band (pyramid) with a guaranteed gift in Silver and Gold. |
 | 17 Dec 2026 | Most improved prizes Rs 500 / 300 / 200, Silver and Bronze only; Gold gift raised to Rs 1,000 so climbing always pays. |
 | 17 Dec 2026 | Thin reserve (Rs 180) accepted. |
+| 17 Dec 2026 | Azure is the single AI judge. Points restart from zero on 21 Dec; winners of the weeks ended 13 and 20 Dec stay recorded, staff-only. Scratch cards retired. Stars and weekly awards start when the build is live. |
 | 17 Dec 2026 | Sentence bank: 300 sentences, 12 sets of 25, next set opens at 80% mastered, four difficulty stages up to 14-16 words and 5 focus words; mixed situations; trainer then owner review. Challenge sentences dropped. Sets 2-5 drafted. |
