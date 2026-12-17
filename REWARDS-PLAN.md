@@ -112,21 +112,53 @@ A strong year (8 Gold, 12 Silver, 7 Bronze) would cost about Rs 18,970. Ways to 
 a reserve if needed: weekly awards Rs 30 (saves 630), 8 Bronze prizes (saves 500), Gold
 top prize Rs 1,500 (saves 500), or a bigger budget.
 
-## 8. The 100-sentence journey (agreed earlier, timing now open)
-- Target 100 sentences in 4 sets of 25. Earlier sets stay open so students can catch up.
-- When a student has mastered every sentence opened so far: 5 challenge sentences unlock
-  (normal points, not counted in the 100). No finisher bonus.
-- **Problem found by tracing a strong student:** with sets opening on 21 Dec, 1 Jan,
-  1 Feb and 1 Mar she masters all 100 by week 13 and has nothing new for the last 7
-  weeks. See open point 3.
+## 8. The sentence bank (plan confirmed 17 Dec 2026; replaces the 100-sentence journey)
+The owner wants sentences that never run out and get steadily harder. Points and
+prizes do not change.
+
+- **300 sentences in 12 sets of 25.** The fastest possible pace is about 2.5 sentences
+  mastered per practice day (5 passes a day, two passes to master), so a strong student
+  practising 5 days a week reaches about 260 by 15 May. More sets can be added later.
+- **Sets open at each student's own pace, not by the calendar:** the next set opens
+  when she has mastered 80% (20 of 25) of her current set. Earlier sets stay open.
+- **Challenge sentences are dropped** (nobody runs out). No finisher bonus.
+
+| Stage | Sets | Words per sentence | Focus words | What makes it harder |
+|---|---|---|---|---|
+| 1 | 1-3 | 6-8 | 2 | Short statements and simple requests (Set 1 = today's 25) |
+| 2 | 4-6 | 9-11 | 3 | Numbers and dates, polite questions |
+| 3 | 7-9 | 12-13 | 4 | Two-part sentences, harder sounds |
+| 4 | 10-12 | 14-16 | 5 | Two-part sentences with numbers, dates and the hardest words |
+
+- **Content:** general office English, not one industry. Every set mixes four
+  situations: office basics, interviews and self-introduction, phone and customer
+  service, everyday conversation. Single sentences only.
+- **Writing rules used so far:** British spelling; numbers and dates written as words;
+  no place or personal names (the AI check can mark them wrongly); every focus word has
+  a simple meaning; Sets 2-3 use harder words than Set 1 because they are the same length.
+- **Review:** Claude drafts, a trainer corrects, the owner gives final approval. Drafts
+  go to the owner as a spreadsheet, one row per sentence.
+- **Order:** Sets 2-5 first, then Sets 6-12.
+
+**Drafts in the repo (`docs/sentences/`, not deployed, not in the app):**
+- `English-Buddy-Sample-Sentences.xlsx`: 12 samples, three per stage (owner accepted
+  the difficulty).
+- `English-Buddy-Sentences-Sets-2-to-5.xlsx`: first draft of 100 sentences, **waiting
+  for the trainer's review and the owner's approval**. `sets-2-to-5-draft.txt` is the
+  same content as plain text (set | situation | sentence | focus word=meaning; ...).
+
+**To check when this is built:**
+- The phone score takes points off for any pause over 0.4 seconds; longer sentences
+  need a breath at a comma, so that rule may need adjusting for later sets (untested).
+- Azure charges by the second of audio, so longer sentences cost more per check.
+- A sentence is worth 50 points in every set, easy or hard (owner: do not change points).
 
 ## 9. Open points (the owner has not decided)
 1. **Which AI engine is the single judge** for the whole programme (suggested: Azure,
    with the other engine only as backup). Needed so prizes are fair.
 2. **Do points restart from zero** when the new rules begin, or are old points kept?
-3. **Harder sentences, and when sets open.** Sets 2-4 should be harder and built around
-   the hard words in section 2. Open a set every 5 weeks, or add a fifth set, so strong
-   students do not run out in March. Should Claude draft the sentences for review?
+3. ~~Harder sentences, and when sets open~~ Decided: see section 8. Still to do: the
+   trainer's review of Sets 2-5, then drafting Sets 6-12.
 4. **In-app scratch cards:** keep or retire now that stars exist?
 5. **Start date** for stars and weekly awards (week of 21 Dec was assumed).
 6. **Colleges and class codes:** is each college one class code, or can several class
@@ -143,8 +175,10 @@ top prize Rs 1,500 (saves 500), or a bigger budget.
    "Mark rewarded"; Rs spent against Rs 15,000 per college.
 4. Bands and the final board (frozen 15 May, 11:59 pm): band, place within band, most
    improved; in the app and the backend.
-5. Sentences tab: set number, opening date per set, challenge sentences; the student
-   app shows only opened sets.
+5. Sentence bank (section 8): a set number per sentence; the per-student rule that
+   opens the next set at 80% mastered; up to 5 focus words per sentence (today only 2);
+   a bulk import on the Sentences tab; audio for the new sentences; the student app
+   shows only her opened sets and "Set 3 - 12 of 25 mastered".
 6. Data endpoint (`data_api.php`, read-only): stars, bands, weekly awards, final board.
 7. Certificate wording update and re-render.
 
@@ -167,3 +201,4 @@ the three awards, read out all star earners, tick "Handed over".
 | 17 Dec 2026 | Bands by last sticker: Bronze 5-10, Silver 11-20, Gold 21+. Final prizes by band (pyramid) with a guaranteed gift in Silver and Gold. |
 | 17 Dec 2026 | Most improved prizes Rs 500 / 300 / 200, Silver and Bronze only; Gold gift raised to Rs 1,000 so climbing always pays. |
 | 17 Dec 2026 | Thin reserve (Rs 180) accepted. |
+| 17 Dec 2026 | Sentence bank: 300 sentences, 12 sets of 25, next set opens at 80% mastered, four difficulty stages up to 14-16 words and 5 focus words; mixed situations; trainer then owner review. Challenge sentences dropped. Sets 2-5 drafted. |

@@ -1,0 +1,100 @@
+2|O|Please circulate the agenda before lunch.|circulate=send to everyone;agenda=the list of things to discuss
+2|O|The supervisor approved my leave application.|supervisor=a person who manages your work;application=a formal written request
+2|O|Kindly attach the receipt to this form.|attach=join or fasten;receipt=a paper that shows you have paid
+2|O|Our department needs additional stationery this week.|department=a section of an office;stationery=paper, pens and office supplies
+2|O|The accountant verified every signature carefully.|accountant=a person who keeps money records;signature=your name written by hand
+2|O|Please submit the questionnaire by Monday evening.|submit=hand in;questionnaire=a list of questions to answer
+2|O|The technician repaired the photocopier this morning.|technician=a person who repairs machines;photocopier=a machine that copies papers
+2|I|I completed my diploma in computer applications.|completed=finished;diploma=a certificate for a course of study
+2|I|My hobbies include reading and badminton.|hobbies=things you enjoy doing in free time;badminton=a game played with rackets
+2|I|I am punctual and eager to learn.|punctual=always on time;eager=very keen
+2|I|I volunteered at a library last summer.|volunteered=worked without pay to help;library=a place to read and borrow books
+2|I|My parents encouraged me to study further.|encouraged=gave support and confidence;further=more, to a higher level
+2|I|I can communicate confidently in two languages.|communicate=share ideas by speaking or writing;languages=systems of speech, like Tamil or English
+2|P|May I know your registered mobile number?|registered=officially recorded;mobile=a phone you carry
+2|P|Your parcel will arrive on Thursday morning.|parcel=a wrapped package;Thursday=the day after Wednesday
+2|P|Please remain on the line for assistance.|remain=stay;assistance=help
+2|P|I apologise for the delay in delivery.|apologise=say sorry;delivery=bringing goods to a person
+2|P|Your complaint has been forwarded to management.|complaint=a statement that you are unhappy;management=the people who run a company
+2|P|Could you describe the problem in detail?|describe=say what something is like;detail=the small facts
+2|E|Which platform does the express train leave from?|platform=the place where you board a train;express=fast, with few stops
+2|E|I would like a vegetarian meal, please.|vegetarian=without meat or fish;meal=food eaten at one time
+2|E|The library closes early on public holidays.|public=for all people;holidays=days when offices are closed
+2|E|Could you recommend a reliable electrician nearby?|reliable=can be trusted;electrician=a person who repairs electrical things
+2|E|The temperature dropped suddenly after the rain.|temperature=how hot or cold it is;suddenly=quickly and without warning
+2|E|My neighbour borrowed our ladder yesterday evening.|neighbour=a person who lives near you;borrowed=took to use and return later
+3|O|The auditor examined our financial statements thoroughly.|auditor=a person who checks accounts;thoroughly=completely and carefully
+3|O|Please acknowledge the circular from head office.|acknowledge=say that you have received it;circular=a notice sent to many people
+3|O|The warehouse received the consignment on Tuesday.|warehouse=a building where goods are stored;consignment=a batch of goods sent together
+3|O|Our colleague resigned for personal reasons.|colleague=a person you work with;resigned=left a job by choice
+3|O|The secretary recorded the minutes accurately.|secretary=a person who handles office records;accurately=correctly, without mistakes
+3|O|Please prioritise the urgent correspondence today.|prioritise=do the most important first;correspondence=letters and emails
+3|O|The committee postponed the annual celebration.|committee=a group chosen to decide things;postponed=moved to a later date
+3|I|I am enthusiastic about learning new technology.|enthusiastic=very interested and excited;technology=machines and computer tools
+3|I|My previous internship taught me responsibility.|internship=a short training job;responsibility=a duty you must take care of
+3|I|I handle pressure calmly and efficiently.|pressure=stress from too much work;efficiently=well, without wasting time
+3|I|I am particularly interested in customer relations.|particularly=especially;relations=the way people deal with each other
+3|I|My qualification is a bachelor's degree in science.|qualification=an exam or course you have passed;bachelor's=the first college degree
+3|I|I adapt quickly to unfamiliar situations.|adapt=change to suit something new;unfamiliar=not known to you
+3|P|Your subscription will expire next February.|subscription=a regular payment for a service;February=the second month of the year
+3|P|We sincerely regret the inconvenience caused.|sincerely=honestly and truly;inconvenience=trouble or difficulty
+3|P|The replacement will be dispatched within a week.|replacement=a new one in place of the old;dispatched=sent out
+3|P|Could you spell your surname for me?|spell=say the letters one by one;surname=your family name
+3|P|Your appointment is scheduled for Wednesday afternoon.|appointment=a fixed time to meet someone;scheduled=planned for a certain time
+3|P|Please mention your reference number clearly.|mention=say briefly;reference=a number used to find a record
+3|E|The ambulance reached the hospital within minutes.|ambulance=a vehicle for sick people;hospital=a place where sick people are treated
+3|E|This medicine should be taken after breakfast.|medicine=something you take to get well;breakfast=the first meal of the day
+3|E|The vegetable market is unusually crowded today.|vegetable=a plant eaten as food;unusually=more than normal
+3|E|Could you lower the volume a little?|lower=reduce;volume=how loud a sound is
+3|E|Our neighbourhood celebrates the festival every January.|neighbourhood=the area where you live;January=the first month of the year
+3|E|The pedestrian crossing is beside the pharmacy.|pedestrian=a person who is walking;pharmacy=a shop that sells medicines
+4|O|Please ensure the quarterly report reaches the director by Thursday.|ensure=make sure;quarterly=every three months;director=a senior person who runs a company
+4|O|The finance team will reimburse your travel expenses next week.|finance=the management of money;reimburse=pay back money you spent;expenses=money spent on work
+4|O|Could you summarise the main decisions from yesterday's conference?|summarise=give the main points briefly;decisions=choices that were made;conference=a large formal meeting
+4|O|We have allocated fifteen thousand rupees for the training programme.|allocated=set aside for a purpose;thousand=the number 1,000;programme=a planned set of activities
+4|O|The manager appreciated our effort during the stock verification.|appreciated=valued and thanked;effort=hard work;verification=checking that something is correct
+4|O|Kindly send the revised schedule to every department today.|revised=changed and improved;schedule=a plan of times and dates;department=a section of an office
+4|O|The supplier promised to deliver the equipment before the twentieth.|supplier=a company that provides goods;equipment=machines and tools;twentieth=day number 20 of a month
+4|I|I completed a certificate course in accounting last December.|certificate=an official document;accounting=keeping money records;December=the last month of the year
+4|I|I believe teamwork and discipline are essential for success.|teamwork=working well with others;discipline=following rules and staying focused;essential=completely necessary
+4|I|My biggest achievement was organising a college cultural festival.|achievement=something you did well;organising=planning and arranging;cultural=about music, dance and art
+4|I|I would describe myself as sincere, patient and adaptable.|sincere=honest and serious;patient=able to wait calmly;adaptable=able to change easily
+4|I|I am comfortable working with spreadsheets and preparing presentations.|comfortable=at ease;spreadsheets=computer tables of numbers;presentations=talks given to a group
+4|I|In five years, I hope to become a senior executive.|years=periods of twelve months;senior=higher in rank;executive=a manager in a company
+4|P|Thank you for your patience while I checked the records.|patience=waiting calmly;checked=looked at carefully;records=stored information
+4|P|Your order number is four, seven, double nine, three.|order=a request to buy something;number=a figure used to identify;double=the same thing twice
+4|P|I understand your concern and will resolve it immediately.|understand=know the meaning of;concern=a worry;resolve=solve
+4|P|The technician will visit your residence between ten and twelve.|technician=a person who repairs machines;residence=the place where you live;between=in the time separating two points
+4|P|Could you please confirm the last four digits of your account?|confirm=say that something is correct;digits=single numbers from 0 to 9;account=a record of your money or service
+4|P|We have credited the amount to your account this morning.|credited=added money to;amount=a sum of money;account=a record of your money or service
+4|E|Excuse me, could you direct me to the nearest bus terminus?|excuse=a polite word to get attention;direct=show the way;terminus=the last stop of a bus route
+4|E|The doctor advised me to exercise regularly and avoid sweets.|advised=told someone what is best;exercise=move the body to stay fit;regularly=often, at fixed times
+4|E|I would like to exchange this shirt for a larger size.|exchange=give one thing and take another;shirt=a piece of clothing for the upper body;larger=bigger
+4|E|The electricity bill must be paid before the fifteenth of March.|electricity=power for lights and machines;fifteenth=day number 15 of a month;March=the third month of the year
+4|E|My cousin is celebrating her engagement on the second of June.|cousin=the child of your uncle or aunt;engagement=a promise to marry;second=day number 2 of a month
+4|E|Please remember to carry your identity card and an umbrella.|remember=not forget;identity=who a person is;umbrella=a cover that keeps off rain
+5|O|The purchase committee compared three quotations before selecting a vendor.|committee=a group chosen to decide things;quotations=written prices from sellers;vendor=a seller
+5|O|Please update the attendance register before the end of the day.|update=add the latest information;attendance=being present;register=an official list
+5|O|Could you forward the client's feedback to the marketing team?|forward=send on to someone else;feedback=opinions about your work;marketing=promoting and selling products
+5|O|Our branch achieved ninety percent of its annual sales target.|achieved=reached by effort;percent=out of every hundred;annual=for the whole year
+5|O|The management has announced a bonus for all permanent employees.|management=the people who run a company;announced=told everyone officially;permanent=lasting, not temporary
+5|O|I need your signature on this invoice before four o'clock.|signature=your name written by hand;invoice=a bill for goods or services;o'clock=used when telling the hour
+5|O|The new software will simplify our monthly payroll calculations.|software=computer programs;simplify=make easier;payroll=the list of salaries to be paid
+5|I|I learned to manage my time while studying and working part-time.|manage=control and organise;studying=learning a subject;part-time=for only some hours of the day
+5|I|I am looking for an opportunity to develop my communication skills.|opportunity=a chance to do something;develop=improve and grow;communication=sharing ideas by speaking or writing
+5|I|My teachers describe me as responsible, cheerful and hardworking.|responsible=can be trusted to do a duty;cheerful=happy and positive;hardworking=putting in a lot of effort
+5|I|I am willing to relocate if the position requires it.|willing=ready and happy to do something;relocate=move to a new place;position=a job
+5|I|I scored eighty-two percent in my final semester examinations.|scored=got marks;semester=half of a college year;examinations=formal tests
+5|I|I enjoy challenges because they help me grow professionally.|challenges=difficult tasks that test you;because=for the reason that;professionally=in your working life
+5|P|Your warranty covers repairs for twelve months from the purchase date.|warranty=a promise to repair or replace;repairs=work to fix something;purchase=the act of buying
+5|P|I will arrange a callback from our supervisor within an hour.|arrange=plan and organise;callback=a return phone call;supervisor=a person who manages your work
+5|P|Could you tell me when the product stopped working properly?|product=something that is made and sold;stopped=did not continue;properly=in the correct way
+5|P|We are extremely sorry that your delivery arrived damaged.|extremely=very much;delivery=goods brought to a person;damaged=broken or spoiled
+5|P|Your refund of six hundred rupees will reach you by Saturday.|refund=money given back to a customer;hundred=the number 100;Saturday=the day after Friday
+5|P|Please quote your customer identification number when you call again.|quote=say exactly;identification=proof of who you are;again=one more time
+5|E|Is there a chemist open near the temple at this hour?|chemist=a shop that sells medicines;temple=a place of worship;hour=a time of day
+5|E|The weather forecast predicts heavy rainfall throughout the coming weekend.|forecast=a statement about future weather;predicts=says what will happen;throughout=during the whole of
+5|E|Could you please reserve a table for six at eight o'clock?|reserve=book in advance;table=a place to sit and eat;o'clock=used when telling the hour
+5|E|My grandmother prepares a delicious breakfast every Sunday morning.|grandmother=the mother of your father or mother;delicious=very tasty;breakfast=the first meal of the day
+5|E|The auto driver charged me an extra thirty rupees yesterday.|driver=a person who drives a vehicle;charged=asked for money;extra=more than usual
+5|E|We are planning a family excursion to the hills in April.|planning=deciding how to do something;excursion=a short trip for pleasure;April=the fourth month of the year
