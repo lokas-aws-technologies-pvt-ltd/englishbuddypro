@@ -5,7 +5,8 @@
  * Before a paid AI check, pc_ai_gate() says whether it may run:
  *   - AI checks switched off in the backend            -> 'paused'
  *   - this month's cost has reached the monthly limit  -> 'budget'
- *   - this student used today's AI checks              -> 'student_daily'
+ *   - this student used today's AI checks              -> 'student_daily' (only checks that worked count)
+ *   - new points rules: today's passes are all earned  -> 'passes_done'
  *   - Google/Azure itself said "too many" a moment ago -> 'provider_limit'
  * Which AI does the checking (Google Gemini or Microsoft Azure) is one switch on
  * the AI usage page: pc_ai_engine(). Both score endpoints hand over to the right one.
@@ -85,11 +86,28 @@ function pc_ai_gate($pdo, $class, $roll, $engine = null) {
   if ($engine !== null && pc_ai_resting_until($pdo, $engine)) return 'provider_limit';
   if ($s['monthly_limit'] > 0 && pc_ai_month_cost($pdo) >= $s['monthly_limit']) return 'budget';
   if ($s['student_daily'] > 0 && $class !== '' && $roll !== '') {
-    $st = $pdo->prepare("SELECT COUNT(*) FROM ai_calls WHERE class_code=? AND roll_no=? AND created_at >= CURDATE()");
+    // only checks that worked count: one that failed at Google/Azure does not use up the student's day
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ai_calls WHERE class_code=? AND roll_no=? AND ok=1 AND created_at >= CURDATE()");
     $st->execute([$class, $roll]);
     if ((int)$st->fetchColumn() >= $s['student_daily']) return 'student_daily';
   }
+  if ($class !== '' && $roll !== '' && pc_ai_passes_done($pdo, $class, $roll)) return 'passes_done';
   return null;
+}
+/* New points rules (points_lib.php): once a student has earned today's passes, further AI
+   checks cannot earn anything, so they are not sent. False under the old rules. */
+function pc_ai_passes_done($pdo, $class, $roll) {
+  try {
+    require_once __DIR__ . '/points_lib.php';
+    pc_points_init($pdo);
+    if (!pc_v2_on()) return false;
+    $st = $pdo->prepare("SELECT a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
+                         FROM attempts a JOIN students s ON s.id = a.student_id
+                         WHERE s.class_code=? AND s.roll_no=? AND a.created_at >= ? ORDER BY a.created_at, a.id");
+    $st->execute([$class, $roll, pc_v2_start()]);
+    $c = pc_compute($st->fetchAll(), 2);
+    return (int)($c['passDay'][date('Y-m-d')] ?? 0) >= PC_V2_PASSES_PER_DAY;
+  } catch (Throwable $e) { return false; }   // never block scoring because of this
 }
 /* $GLOBALS['AI_HTTP'] (the provider's HTTP code) and $GLOBALS['AI_T0'] (microtime before the
    call) are set by the score endpoints around the provider call; both are optional. */

@@ -14,6 +14,29 @@ const PC_MIN_DURATION_S  = 1.0;   // shorter takes earn nothing
 const PC_MASTERY_SCORE   = 8.0;
 const PC_MASTERY_DAYS    = 2;
 
+/* ---------------- the new points rules ("v2") ----------------
+   From PC_V2_START (midnight, India time; a Monday) points restart from zero and are
+   worked out by pc_compute_v2(). Readings before that keep the old rules (pc_compute_v1),
+   so weeks already played and their saved winners never change.
+     Show up : PC_V2_DAY_SENTENCES different sentences read in a day  -> PC_V2_DAY_POINTS, once a day
+     Pass    : the AI check (a judge engine) scores PC_V2_PASS_SCORE+ -> PC_V2_PASS_POINTS, once per sentence
+     Master  : passed again on a different day                        -> PC_V2_MASTER_POINTS more
+   At most PC_V2_PASSES_PER_DAY passes a day earn points. The phone score earns nothing
+   of its own. The start date can be moved with the setting rules_v2_start (Y-m-d). */
+const PC_V2_START_DEFAULT  = '2026-12-21';
+const PC_V2_DAY_SENTENCES  = 3;
+const PC_V2_DAY_POINTS     = 10;
+const PC_V2_PASS_POINTS    = 20;
+const PC_V2_MASTER_POINTS  = 30;
+const PC_V2_PASS_SCORE     = 8.0;
+const PC_V2_PASSES_PER_DAY = 5;
+const PC_V2_CHECKS_PER_DAY = 15;          // ceiling on AI checks a day, set once when the rules start
+const PC_V2_JUDGES         = ['azure'];   // only these engines can pass or master a sentence
+
+function pc_v2_start() { return defined('PC_V2_START') ? PC_V2_START : PC_V2_START_DEFAULT . ' 00:00:00'; }
+/* Are the new rules in force (now, or at the given 'Y-m-d H:i:s')? */
+function pc_v2_on($at = null) { return ($at ?? date('Y-m-d H:i:s')) >= pc_v2_start(); }
+
 function pc_points_init($pdo) {
   if (defined('PC_CARD_STEPS')) return;
   $PS = pc_points_settings($pdo);
@@ -22,6 +45,18 @@ function pc_points_init($pdo) {
   define('PC_PRACTICE_CAP', $PS['cap']);
   define('PC_PB_RATE', $PS['pb_rate']);
   define('PC_MASTERY_BONUS', $PS['mastery_bonus']);
+  $d = (string)pc_setting($pdo, 'rules_v2_start', PC_V2_START_DEFAULT);
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) $d = PC_V2_START_DEFAULT;
+  define('PC_V2_START', $d . ' 00:00:00');
+  // the first time the new rules are in force: Azure becomes the judge and the daily
+  // ceiling on AI checks is set (only if no limit was set). Done once.
+  if (pc_v2_on() && pc_setting($pdo, 'rules_v2_applied', '') !== '1') {
+    try {
+      pc_set_setting($pdo, 'ai_engine', 'azure');
+      if ((int)pc_setting($pdo, 'ai_student_daily', '0') === 0) pc_set_setting($pdo, 'ai_student_daily', (string)PC_V2_CHECKS_PER_DAY);
+      pc_set_setting($pdo, 'rules_v2_applied', '1');
+    } catch (Throwable $e) { /* tried again on the next request */ }
+  }
 }
 
 function pc_threshold($n) {
@@ -35,7 +70,40 @@ function pc_valid($r) {
 
 /* Work out all points from a student's attempts (chronological). Every step is a
    "keep the top N" choice or a cap, so adding an attempt can never lower the total. */
-function pc_compute($rows) {
+/* All points from a student's attempts (chronological). $mode 1 = the old rules,
+   2 = the new rules, null = whichever is in force now. */
+function pc_compute($rows, $mode = null) {
+  if ($mode === null) $mode = pc_v2_on() ? 2 : 1;
+  return $mode === 2 ? pc_compute_v2($rows) : pc_compute_v1($rows);
+}
+/* The new rules. Only readings from PC_V2_START count for points; 'valid' keeps every
+   valid reading so streaks and the 7-day chart carry on across the restart. */
+function pc_compute_v2($rows) {
+  $start = pc_v2_start();
+  $valid = array_values(array_filter($rows, 'pc_valid'));
+  $dayPhr = []; $practiceDay = []; $practice = 0;
+  $passed = []; $mastered = []; $passDay = []; $best = []; $mastT = []; $improve = 0; $n = 0;
+  foreach ($valid as $r) {
+    if ($r['created_at'] < $start) continue;
+    $n++;
+    $p = (int)$r['phrase_idx']; $v = (float)$r['overall']; $day = substr($r['created_at'], 0, 10);
+    if ($p < 1) continue;
+    if (!isset($best[$p]) || $v > $best[$p]) $best[$p] = $v;
+    // show up: the day's points arrive with the 3rd different sentence
+    $dayPhr[$day][$p] = true;
+    if (!isset($practiceDay[$day])) $practiceDay[$day] = 0;
+    if ($practiceDay[$day] === 0 && count($dayPhr[$day]) >= PC_V2_DAY_SENTENCES) { $practiceDay[$day] = PC_V2_DAY_POINTS; $practice += PC_V2_DAY_POINTS; }
+    // pass / master: the judge's score only
+    if (!in_array((string)($r['engine'] ?? ''), PC_V2_JUDGES, true) || $v < PC_V2_PASS_SCORE) continue;
+    if (isset($mastered[$p]) || ($passDay[$day] ?? 0) >= PC_V2_PASSES_PER_DAY) continue;
+    if (!isset($passed[$p])) { $passed[$p] = $day; $improve += PC_V2_PASS_POINTS; $passDay[$day] = ($passDay[$day] ?? 0) + 1; }
+    elseif ($passed[$p] !== $day) { $mastered[$p] = true; $mastT[] = $r['created_at']; $improve += PC_V2_MASTER_POINTS; $passDay[$day] = ($passDay[$day] ?? 0) + 1; }
+  }
+  return ['valid'=>$valid, 'practice'=>$practice, 'practiceDay'=>$practiceDay, 'improve'=>$improve, 'total'=>$practice + $improve,
+          'best'=>$best, 'high'=>[], 'mastered'=>$mastered, 'pbT'=>[], 'mastT'=>$mastT,
+          'passed'=>$passed, 'passDay'=>$passDay, 'dayPhr'=>$dayPhr, 'counted'=>$n, 'v2'=>true];
+}
+function pc_compute_v1($rows) {
   $valid = array_values(array_filter($rows, 'pc_valid'));
 
   // practice: best 2 per sentence per day, then best 30 per day, then the daily cap
@@ -92,21 +160,24 @@ function pc_class_points($pdo, $class) {
   $out = [];
   foreach ($st->fetchAll() as $s) $out[(int)$s['id']] = ['id'=>(int)$s['id'], 'roll_no'=>$s['roll_no'], 'name'=>(string)$s['name'], 'all'=>0, 'week'=>0];
   if (!$out) return [$out, $weekStart];
-  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.created_at
+  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
                        FROM attempts a JOIN students s ON s.id = a.student_id
                        WHERE s.class_code=? ORDER BY a.student_id, a.created_at, a.id");
   $st->execute([$class]);
   $by = [];
   foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
+  $mode = pc_v2_on() ? 2 : 1;   // under the new rules "all time" means since the restart
   foreach ($by as $sid => $rows) {
     if (!isset($out[$sid])) continue;
-    $all = pc_compute($rows)['total'];
-    $before = pc_compute(array_values(array_filter($rows, function ($r) use ($weekStart) { return $r['created_at'] < $weekStart; })))['total'];
+    $all = pc_compute($rows, $mode)['total'];
+    $before = pc_compute(array_values(array_filter($rows, function ($r) use ($weekStart) { return $r['created_at'] < $weekStart; })), $mode)['total'];
     $out[$sid]['all'] = $all;
     $out[$sid]['week'] = max(0, $all - $before);
   }
   return [$out, $weekStart];
 }
+/* Which rules a week (its Monday, Y-m-d) was played under: 1 = old, 2 = new. */
+function pc_week_mode($weekStart) { return ($weekStart . ' 00:00:00') >= pc_v2_start() ? 2 : 1; }
 /* Sorted by points (most first), with shared ranks for ties: 1, 2, 2, 4. */
 function pc_rank($list, $key) {
   usort($list, function ($a, $b) use ($key) {
@@ -163,23 +234,24 @@ function pc_save_class_weeks($pdo, $class, $weeks) {
   $st = $pdo->prepare("SELECT id, roll_no, name FROM students WHERE class_code=?");
   $st->execute([$class]);
   $students = $st->fetchAll();
-  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.created_at
+  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
                        FROM attempts a JOIN students s ON s.id = a.student_id
                        WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
   $st->execute([$class, date('Y-m-d', strtotime(end($weeks) . ' +7 days'))]);
   $by = [];
   foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
-  $totalBefore = function ($rows, $day) {
-    return pc_compute(array_values(array_filter($rows, function ($r) use ($day) { return $r['created_at'] < $day; })))['total'];
+  $totalBefore = function ($rows, $day, $mode) {
+    return pc_compute(array_values(array_filter($rows, function ($r) use ($day) { return $r['created_at'] < $day; })), $mode)['total'];
   };
   $ins  = $pdo->prepare("INSERT IGNORE INTO weekly_winners (class_code, week_start, rank_no, student_id, roll_no, name, points) VALUES (?,?,?,?,?,?,?)");
   $done = $pdo->prepare("INSERT IGNORE INTO weekly_saved (class_code, week_start) VALUES (?,?)");
   foreach ($weeks as $w) {
     $end = date('Y-m-d', strtotime($w . ' +7 days'));
+    $mode = pc_week_mode($w);   // each week is scored by the rules it was played under
     $list = [];
     foreach ($students as $s) {
       $rows = $by[(int)$s['id']] ?? [];
-      $pts = $rows ? max(0, $totalBefore($rows, $end) - $totalBefore($rows, $w)) : 0;
+      $pts = $rows ? max(0, $totalBefore($rows, $end, $mode) - $totalBefore($rows, $w, $mode)) : 0;
       if ($pts > 0) $list[] = ['id'=>(int)$s['id'], 'roll_no'=>$s['roll_no'], 'name'=>(string)$s['name'], 'wk'=>$pts];
     }
     $pdo->beginTransaction();
@@ -305,16 +377,17 @@ function pc_status($pdo, $sid, $name) {
 
   $rows = [];
   if ($sid) {
-    $st = $pdo->prepare("SELECT id, phrase_idx, overall, duration_s, created_at FROM attempts WHERE student_id=? ORDER BY created_at, id");
+    $st = $pdo->prepare("SELECT id, phrase_idx, overall, duration_s, engine, created_at FROM attempts WHERE student_id=? ORDER BY created_at, id");
     $st->execute([$sid]);
     $rows = $st->fetchAll();
   }
-  $c = pc_compute($rows);
+  if (pc_v2_on()) return pc_status_v2($pdo, $sid, $name, $rows, $today);
+  $c = pc_compute($rows, 1);
 
   // what the latest attempt earned (difference with and without it)
   $last = null;
   if ($rows) {
-    $prev = pc_compute(array_slice($rows, 0, -1));
+    $prev = pc_compute(array_slice($rows, 0, -1), 1);
     $lr = $rows[count($rows) - 1];
     $masteredNow = count($c['mastT']) > count($prev['mastT']);
     $mastery = $masteredNow ? PC_MASTERY_BONUS : 0;
@@ -395,6 +468,78 @@ function pc_status($pdo, $sid, $name) {
     'progress'=>pc_progress($c, $today),
     'pron_mastered'=>pc_pron_mastered($pdo, $sid),
     'unlocks'=>['themes'=>$themes, 'badges'=>$badges, 'title'=>$title, 'stars'=>$stars],
+  ];
+}
+
+/* The student's status under the new rules. Same shape as the old one, so a page left
+   open on a phone keeps working: no cards, no pending gift, and 'pron_mastered' carries
+   the mastered sentences (the app skips the AI check for those). */
+function pc_status_v2($pdo, $sid, $name, $rows, $today) {
+  $c = pc_compute($rows, 2);
+  $last = null;
+  if ($rows) {
+    $lr = $rows[count($rows) - 1];
+    if ($lr['created_at'] >= pc_v2_start()) {
+      $prev = pc_compute(array_slice($rows, 0, -1), 2);
+      $p = (int)$lr['phrase_idx']; $day = substr($lr['created_at'], 0, 10);
+      $dayPts  = $c['practice'] - $prev['practice'];
+      $passPts = count($c['passed']) > count($prev['passed']) ? PC_V2_PASS_POINTS : 0;
+      $mastPts = count($c['mastered']) > count($prev['mastered']) ? PC_V2_MASTER_POINTS : 0;
+      $why = '';   // a good AI score that earned nothing: say why
+      if (!$passPts && !$mastPts && pc_valid($lr) && in_array((string)$lr['engine'], PC_V2_JUDGES, true) && (float)$lr['overall'] >= PC_V2_PASS_SCORE) {
+        if (isset($prev['mastered'][$p])) $why = 'mastered';
+        elseif (($prev['passed'][$p] ?? '') === $day) $why = 'same_day';
+        elseif (($prev['passDay'][$day] ?? 0) >= PC_V2_PASSES_PER_DAY) $why = 'passes_full';
+      }
+      $last = ['attempt_id'=>(int)$lr['id'], 'phrase_idx'=>$p,
+               'practice'=>$dayPts, 'pb_points'=>$passPts, 'mastery_points'=>$mastPts,   // old names, for pages left open
+               'day_points'=>$dayPts, 'pass_points'=>$passPts, 'master_points'=>$mastPts,
+               'pb'=>false, 'passed'=>$passPts > 0, 'mastered'=>$mastPts > 0, 'capped'=>false, 'why'=>$why];
+    }
+  }
+
+  $sentToday = count($c['dayPhr'][$today] ?? []);
+  $passes    = (int)($c['passDay'][$today] ?? 0);
+  $dayDone   = ($c['practiceDay'][$today] ?? 0) > 0;
+  $checksUsed = 0; $checksLimit = max(0, (int)pc_setting($pdo, 'ai_student_daily', '0'));
+  if ($sid) {
+    $st = $pdo->prepare("SELECT COUNT(*) FROM ai_calls c JOIN students s ON s.class_code = c.class_code AND s.roll_no = c.roll_no
+                         WHERE s.id=? AND c.ok=1 AND c.created_at >= CURDATE()");
+    $st->execute([$sid]); $checksUsed = (int)$st->fetchColumn();
+  }
+
+  $activeIds = array_flip(pc_active_sentence_ids($pdo));
+  $passedToday = []; $mTarget = null;
+  foreach ($c['passed'] as $p => $day) {
+    if (isset($c['mastered'][$p])) continue;
+    if ($day === $today) { $passedToday[] = (int)$p; continue; }
+    if ($mTarget === null && isset($activeIds[$p])) $mTarget = (int)$p;   // passed on an earlier day: one more pass masters it
+  }
+  $passesFull = $passes >= PC_V2_PASSES_PER_DAY;
+  $checksFull = $checksLimit > 0 && $checksUsed >= $checksLimit;
+  if (!$c['counted'])                         $hint = ['kind'=>'start2', 'need'=>PC_V2_DAY_SENTENCES, 'points'=>PC_V2_DAY_POINTS];
+  elseif (!$dayDone)                          $hint = ['kind'=>'day', 'need'=>max(1, PC_V2_DAY_SENTENCES - $sentToday), 'points'=>PC_V2_DAY_POINTS];
+  elseif ($passesFull || $checksFull)         $hint = ['kind'=>'done_today', 'passes'=>$passesFull];
+  elseif ($mTarget)                           $hint = ['kind'=>'master2', 'phrase_idx'=>$mTarget, 'bonus'=>PC_V2_MASTER_POINTS];
+  else                                        $hint = ['kind'=>'pass', 'points'=>PC_V2_PASS_POINTS];
+
+  $prog = pc_progress($c, $today);
+  return [
+    'ok'=>true, 'name'=>$name, 'rules'=>2, 'rules_start'=>substr(pc_v2_start(), 0, 10),
+    'points'=>$c['total'], 'practice'=>$c['practice'], 'improve'=>$c['improve'],
+    'stats'=>['attempts'=>$c['counted'], 'personal_bests'=>0, 'mastered'=>count($c['mastered']), 'passed'=>count($c['passed'])],
+    'last'=>$last,
+    'cards'=>[], 'pending'=>null,
+    'next'=>['no'=>0, 'threshold'=>max(1, $c['total']), 'from'=>0, 'need'=>0],   // no gift bar any more; kept for pages left open
+    'today'=>['practice'=>(int)($c['practiceDay'][$today] ?? 0), 'cap'=>PC_V2_DAY_POINTS, 'capped'=>false,
+              'sentences'=>$sentToday, 'sentences_needed'=>PC_V2_DAY_SENTENCES, 'day_done'=>$dayDone,
+              'passes'=>$passes, 'pass_limit'=>PC_V2_PASSES_PER_DAY,
+              'checks_used'=>$checksUsed, 'checks_limit'=>$checksLimit],
+    'passed_today'=>$passedToday,
+    'hint'=>$hint,
+    'progress'=>$prog,
+    'pron_mastered'=>array_map('intval', array_keys($c['mastered'])),
+    'unlocks'=>['themes'=>[], 'badges'=>[], 'title'=>null, 'stars'=>0],
   ];
 }
 

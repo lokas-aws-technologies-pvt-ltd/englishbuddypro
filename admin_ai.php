@@ -152,7 +152,8 @@ pc_page_start('AI usage', 'ai', $me);
       <div class="f s" style="flex-basis:200px"><label class="fl" for="sd">Checks per student per day</label><input type="text" id="sd" name="student_daily" inputmode="numeric" value="<?= (int)$S['student_daily'] ?>"></div>
       <div><button class="btn primary" type="submit">Save</button></div>
     </form>
-    <p class="hint" style="margin-top:8px">0 means no limit. When a limit is reached, students still practise and get their free phone score, with a short "pronunciation check is resting" note and no error. The app already skips AI on halting readings (below 7) and on sentences whose pronunciation is mastered.<br>
+    <p class="hint" style="margin-top:8px"><b>From 21 Dec 2026 (new points rules):</b> Azure is the judge for points, so keep the engine on Microsoft Azure. A student can earn at most 5 passes a day; after that her readings are not sent to AI. "Checks per student per day" is the ceiling on all her AI checks (15 is set automatically when the new rules start, unless you have set a number). Only checks that worked count towards it.<br>
+      0 means no limit. When a limit is reached, students still practise and get their free phone score, with a short "pronunciation check is resting" note and no error. The app already skips AI on halting readings (below 7) and on sentences whose pronunciation is mastered.<br>
       Engine: students' phones use the new engine from their next reading. If Google or Azure answers "too many requests" or "quota used up", checks rest until the time it gives (Google) or about a minute (Azure), with the same quiet note; it is listed under failed checks below. The monthly limit counts both engines together.</p>
   </div>
 

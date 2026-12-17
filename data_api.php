@@ -121,14 +121,15 @@ function api_week_points($pdo, $class, $weekStart) {
   $st = $pdo->prepare("SELECT id, roll_no, name FROM students WHERE class_code=?");
   $st->execute([$class]);
   $students = $st->fetchAll();
-  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.created_at
+  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
                        FROM attempts a JOIN students s ON s.id = a.student_id
                        WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
   $st->execute([$class, $end]);
   $by = [];
   foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
-  $before = function ($rows, $day) {
-    return pc_compute(array_values(array_filter($rows, function ($r) use ($day) { return $r['created_at'] < $day; })))['total'];
+  $mode = pc_week_mode($weekStart);   // each week is scored by the rules it was played under
+  $before = function ($rows, $day) use ($mode) {
+    return pc_compute(array_values(array_filter($rows, function ($r) use ($day) { return $r['created_at'] < $day; })), $mode)['total'];
   };
   $list = [];
   foreach ($students as $s) {
@@ -279,7 +280,8 @@ try {
     $wins = $st->fetchAll();
     $notes = null;
     if ($withNotes) { $st = $pdo->prepare("SELECT staff_name, note, created_at FROM student_notes WHERE student_id=? ORDER BY created_at DESC"); $st->execute([$id]); $notes = $st->fetchAll(); }
-    api_out($base + ['student' => $s, 'points_total' => $c['total'], 'sentences_mastered' => $c['mastered'] ?? null,
+    api_out($base + ['student' => $s, 'points_rules' => pc_v2_on() ? 'new (from ' . substr(pc_v2_start(), 0, 10) . ')' : 'old',
+                     'points_total' => $c['total'], 'sentences_mastered' => $c['mastered'] ?? null, 'sentences_passed' => $c['passed'] ?? null,
                      'gift_cards' => $cards, 'weekly_wins' => $wins] + ($withNotes ? ['notes' => $notes] : []) + ['readings' => $rows]);
 
   case 'readings':

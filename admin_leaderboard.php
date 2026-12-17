@@ -72,7 +72,7 @@ if ($class !== '' && $period === 'winners') {
   $rows = pc_rank(array_values($pts), $period);
 }
 $withPts = count(array_filter($rows, function ($r) { return $r['points'] > 0; }));
-$periodLabel = $period === 'week' ? 'This week (since Monday ' . date('j M', strtotime($weekStart)) . ')' : ($period === 'all' ? 'All time' : 'Weekly winners');
+$periodLabel = $period === 'week' ? 'This week (since Monday ' . date('j M', strtotime($weekStart)) . ')' : ($period === 'all' ? (pc_v2_on() ? 'Since the restart on ' . date('j M', strtotime(pc_v2_start())) . ' (new points rules)' : 'All time') : 'Weekly winners');
 $medal = function ($r) { return $r['points'] > 0 && $r['rank'] <= 3 ? ['', '🥇', '🥈', '🥉'][$r['rank']] : ''; };
 $q = function ($extra) use ($class, $period) { return 'admin_leaderboard.php?' . http_build_query(array_merge(['class' => $class, 'period' => $period], $extra)); };
 

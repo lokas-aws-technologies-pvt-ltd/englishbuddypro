@@ -397,3 +397,48 @@ To create the clips:
 3. It writes `audio/phrases/*.mp3` and `audio/words/*.mp3` using your Azure key
    (a few thousand characters — free tier). When it reports errors=0, you're done.
 4. Delete `generate_audio.php` or leave it behind the secret.
+
+## New points rules from 21 Dec 2026 (Part 1 of the rewards revamp)
+The rules switch on by themselves at midnight starting **Mon 21 Dec 2026, India time**.
+Deploying earlier is safe: until then the app behaves exactly as before. The full plan
+is in `REWARDS-PLAN.md`.
+
+**What changes at the switch**
+- **Points restart from zero** and are worked out by the new rules (`points_lib.php`,
+  `pc_compute_v2`): **10** for a day with 3 different sentences read, **20** to pass a
+  sentence (the AI check scores 8+), **30 more** to master it (passed again on another
+  day). The phone score earns no points of its own. Personal-best points, the "best 2
+  tries" rule and the 60-point daily cap are gone.
+- **Only Azure can pass a sentence** (`PC_V2_JUDGES`). At the switch the engine is set
+  to Microsoft Azure automatically. Keep it there; if it is changed to Google, students
+  can still practise but nobody can pass a sentence.
+- **Daily limits per student:** at most **5 passes** earn points (after that her
+  readings are not sent to AI), and "Checks per student per day" on the AI usage tab is
+  the ceiling on all her AI checks. It is set to **15** automatically at the switch if
+  it was 0. Only checks that worked count; a try that scores below 8 uses a check but
+  not a pass.
+- **Scratch cards are retired.** No new cards unlock; cards already won stay on the
+  student's page in the backend. The Gifts tab still shows the old rules and gifts.
+- **Student app:** the gift card becomes "Your points" with today's progress ("Today: 2
+  of 3 sentences · Passes today: 1 of 5") and one next step. Mastered sentences are
+  still skipped.
+- **Leaderboards:** "All time" means since the restart. The app no longer shows "Last
+  week's top 3" for weeks played under the old rules; those winners (weeks of 7 and 14
+  Dec) stay on the backend's Leaderboard tab > Weekly winners, for admin and teachers.
+- **Weeks already played keep their old points.** Each saved week is scored by the
+  rules it was played under.
+
+**To move the date** (for example if the release is not ready): add the setting
+`rules_v2_start` (a Monday, `YYYY-MM-DD`) in the `app_settings` table. Without it the
+date is 21 Dec 2026. Moving it back after the switch is not supported.
+
+**Check after the switch (Mon 21 Dec)**
+1. AI usage tab: engine is Microsoft Azure, "Checks per student per day" is 15.
+2. Open the app as a student: the card says "Your points", 0 points, "Today: 0 of 3
+   sentences".
+3. Read 3 different sentences: +10 points. A smooth reading that the AI scores 8+:
+   "sentence passed", +20.
+4. Leaderboard tab > Weekly winners: the week of 14 Dec is listed.
+
+Not built yet (later parts): stars and the "Stars due" list, the three weekly awards,
+the sentence bank, bands and final prizes.

@@ -173,7 +173,14 @@ Still open:
    codes share one leaderboard and one budget?
 8. Should the phone score later be made stricter (check the words, not only speed)?
 
-## 10. What would be built (after the go-ahead)
+## 10. What would be built
+**Build status (17 Dec 2026):** the owner gave the go-ahead for **Part 1** only. Part 1
+is built and tested locally: item 1 below, the restart on 21 Dec, the old weeks'
+winners kept for staff only, and scratch cards retired. See `DEPLOY.md`, "New points
+rules from 21 Dec 2026". Part 2 = items 2-3 (stars, weekly awards), Part 3 = item 5
+(sentence bank, after the trainer's review), Part 4 = item 4 (bands, final board). Parts
+2-4 wait for the owner's go-ahead.
+
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
    messages; failed checks not counted.
 2. Stars: weekly star and bonus stars worked out by the app; "Stars: 4 - practised 2 of

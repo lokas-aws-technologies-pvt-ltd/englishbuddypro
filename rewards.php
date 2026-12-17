@@ -10,6 +10,11 @@
  * Points and card unlocks are worked out HERE, from the attempts log.php saved,
  * so they can't be changed from the phone. The app only displays the result.
  *
+ * From 21 Dec 2026 (PC_V2_START in points_lib.php) the NEW rules apply and points restart:
+ *   10 for a day with 3 different sentences read, 20 to pass a sentence on the AI check
+ *   (8+), 30 more to master it on another day; at most 5 passes a day. Scratch cards are
+ *   retired. Everything below describes the OLD rules, kept for readings before that date.
+ *
  * Points
  *   Practice  : each attempt earns its score rounded (under 3 earns 1).
  *               Per day only the best 2 tries of each sentence count, at most
@@ -80,12 +85,14 @@ try {
     $wr = [];
     foreach ($st->fetchAll() as $r)
       $wr[] = ['rank'=>(int)$r['rank_no'], 'name'=>($r['name'] !== null && $r['name'] !== '') ? $r['name'] : 'Roll ' . $r['roll_no'], 'roll'=>$r['roll_no'], 'points'=>(int)$r['points'], 'me'=>(int)$r['student_id'] === $sid];
-    if ($wr) $lastWeek = ['week_start'=>$lw, 'rows'=>$wr];
+    // winners of weeks played under the old rules stay in the backend only (staff logins)
+    if ($wr && (!pc_v2_on() || pc_week_mode($lw) === 2)) $lastWeek = ['week_start'=>$lw, 'rows'=>$wr];
     echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all'), 'last_week'=>$lastWeek]);
     exit;
   }
 
   if ($action === 'scratch') {
+    if (pc_v2_on()) { echo json_encode(pc_status($pdo, $sid, $name)); exit; }   // scratch cards are retired under the new rules
     $no = (int)($d['card_no'] ?? 0);
     if (!$sid || $no < 1) { http_response_code(404); echo json_encode(['error'=>'no such card']); exit; }
     $chk = $pdo->prepare("SELECT card_no FROM rewards WHERE student_id=? AND card_no=?");

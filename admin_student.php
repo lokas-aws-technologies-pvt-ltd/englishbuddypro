@@ -156,7 +156,8 @@ $avg = function ($key, $from) use ($rows) {
 
 // sentences
 $sentences = pc_sentences($pdo);
-$pronMastered = array_flip(pc_pron_mastered($pdo, $id));
+$pronMastered = pc_v2_on() ? [] : array_flip(pc_pron_mastered($pdo, $id));
+$passedOnce = pc_v2_on() ? ($c['passed'] ?? []) : [];   // new rules: passed on the AI check, not yet mastered
 $bySent = [];
 foreach ($rows as $r) {
   $p = (int)$r['phrase_idx']; if ($p < 1) continue;
@@ -180,7 +181,8 @@ $words = array_slice($words, 0, 15, true);
 
 // gifts and wins
 $cards = pc_cards($pdo, $id);
-$nextNo = count($cards) + 1; $nextNeed = pc_threshold($nextNo) - $c['total'];
+$v2 = pc_v2_on();                       // new points rules: no new cards, "passed" shown per sentence
+$nextNo = count($cards) + 1; $nextNeed = $v2 ? 0 : pc_threshold($nextNo) - $c['total'];
 $wins = $pdo->prepare("SELECT * FROM weekly_winners WHERE student_id=? ORDER BY week_start DESC, rank_no"); $wins->execute([$id]); $wins = $wins->fetchAll();
 
 // notes
@@ -289,7 +291,7 @@ pc_page_start($label, 'students', $me);
   <div class="card">
     <div class="section-t">Summary</div>
     <div class="tiles">
-      <div class="tile"><div class="v"><?= number_format($rkAll['points']) ?></div><div class="l">points all time<?= $rkAll['rank'] ? ' · #' . $rkAll['rank'] . ' of ' . $rkAll['of'] . ' in class' : '' ?></div></div>
+      <div class="tile"><div class="v"><?= number_format($rkAll['points']) ?></div><div class="l"><?= pc_v2_on() ? 'points since ' . h(date('j M', strtotime(pc_v2_start()))) : 'points all time' ?><?= $rkAll['rank'] ? ' · #' . $rkAll['rank'] . ' of ' . $rkAll['of'] . ' in class' : '' ?></div></div>
       <div class="tile"><div class="v"><?= number_format($rkWeek['points']) ?></div><div class="l">points this week<?= $rkWeek['rank'] ? ' · #' . $rkWeek['rank'] . ' of ' . $rkWeek['of'] : ' · not on the board yet' ?></div></div>
       <div class="tile"><div class="v"><?= number_format($nAll) ?></div><div class="l">readings · <?= $nWeek ?> this week · <?= $nToday ?> today</div></div>
       <div class="tile"><div class="v"><?= count($days) ?></div><div class="l">days practised · streak <?= (int)$prog['streak'] ?> (best <?= (int)$prog['best_streak'] ?>)</div></div>
@@ -339,11 +341,12 @@ pc_page_start($label, 'students', $me);
             <td class="num" data-l="Tries"><?= (int)$v['n'] ?></td>
             <td class="num" data-l="Best"><b><?= $f1($v['best']) ?></b></td>
             <td class="num" data-l="Last"><?= $f1($v['last']) ?></td>
-            <td data-l=""><?= isset($c['mastered'][$p]) ? '<span class="pill on">mastered</span> ' : '' ?><?= isset($pronMastered[$p]) ? '<span class="pill brand">pronunciation mastered</span>' : '' ?></td>
+            <td data-l=""><?= isset($c['mastered'][$p]) ? '<span class="pill on">mastered</span> ' : '' ?><?= isset($pronMastered[$p]) ? '<span class="pill brand">pronunciation mastered</span>' : '' ?><?= isset($passedOnce[$p]) && !isset($c['mastered'][$p]) ? '<span class="pill brand">passed once</span>' : '' ?></td>
             <td class="hideS"><?= h(date('j M', strtotime($v['last_at']))) ?></td></tr>
       <?php endforeach; ?>
     </tbody></table>
-    <p class="hint" style="margin-top:8px">Mastered: <?= PC_MASTERY_SCORE ?>+ on <?= PC_MASTERY_DAYS ?> different days. Pronunciation mastered: <?= PC_PRON_MASTER_SCORE ?>+ on AI pronunciation <?= PC_PRON_MASTER_TIMES ?> times (the app then stops sending that sentence to AI).</p>
+    <?php if ($v2): ?><p class="hint" style="margin-top:8px">New rules from <?= h(date('j M Y', strtotime(pc_v2_start()))) ?>: a sentence is <b>passed</b> when the AI check (Azure) scores <?= PC_V2_PASS_SCORE ?>+, and <b>mastered</b> when it is passed again on a different day. Tries, best and last cover all readings; passed and mastered count only since the restart.</p><?php else: ?>
+    <p class="hint" style="margin-top:8px">Mastered: <?= PC_MASTERY_SCORE ?>+ on <?= PC_MASTERY_DAYS ?> different days. Pronunciation mastered: <?= PC_PRON_MASTER_SCORE ?>+ on AI pronunciation <?= PC_PRON_MASTER_TIMES ?> times (the app then stops sending that sentence to AI).</p><?php endif; ?>
     <?php endif; ?>
   </div>
 
@@ -367,7 +370,8 @@ pc_page_start($label, 'students', $me);
       <?php endforeach; ?>
     </tbody></table>
     <?php endif; ?>
-    <p class="hint" style="margin-top:8px"><?= $nextNeed > 0 ? number_format($nextNeed) . ' more points to card ' . $nextNo . ' (at ' . number_format(pc_threshold($nextNo)) . ').' : 'Card ' . $nextNo . ' is earned and unlocks the next time the student opens the app.' ?></p>
+    <?php if ($v2): ?><p class="hint" style="margin-top:8px">Scratch cards were retired when the new points rules started. Cards already won are kept above.</p><?php else: ?>
+    <p class="hint" style="margin-top:8px"><?= $nextNeed > 0 ? number_format($nextNeed) . ' more points to card ' . $nextNo . ' (at ' . number_format(pc_threshold($nextNo)) . ').' : 'Card ' . $nextNo . ' is earned and unlocks the next time the student opens the app.' ?></p><?php endif; ?>
 
     <div class="section-t" style="margin-top:16px">Weekly winner</div>
     <?php if (!$wins): ?><p class="hint">Not in a weekly top 3 yet.</p><?php else: ?>

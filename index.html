@@ -638,7 +638,7 @@
       <div class="rw-next">
         <div class="rw-icon" id="rwBox" aria-hidden="true">&#127873;<span class="q">?</span></div>
         <div style="min-width:0">
-          <div class="rw-lil">Next gift</div>
+          <div class="rw-lil" id="rwLil">Next gift</div>
           <div class="rw-name" id="rwNeed">&nbsp;</div>
         </div>
       </div>
@@ -686,7 +686,7 @@
       <div class="pg-week" id="pgWeek"></div>
       <div class="pg-cap" id="pgCap" aria-live="polite"></div>
       <div class="pg-sum" id="pgSum"></div>
-      <div class="section-t" style="margin:18px 0 10px">Your gifts &middot; <span id="rwPoints">0 points</span></div>
+      <div class="section-t" style="margin:18px 0 10px"><span id="rwGiftsLab">Your gifts</span> &middot; <span id="rwPoints">0 points</span></div>
       <div class="rw-shelf" id="rwShelf"></div>
     </section>
 
@@ -1257,6 +1257,12 @@
     const mastered = rw && Array.isArray(rw.pron_mastered) && rw.pron_mastered.includes(current.id);
     if(mastered) return { ok:false, why:"mastered" };
     if(local.overall < AI_GATE) return { ok:false, why:"rough", score:local.overall };
+    if(rw && rw.rules===2){   // new points rules: don't spend a check that cannot earn anything
+      const t=rw.today||{};
+      if(t.passes>=t.pass_limit) return { ok:false, why:"passes_done" };
+      if(t.checks_limit>0 && t.checks_used>=t.checks_limit) return { ok:false, why:"checks_done" };
+      if(Array.isArray(rw.passed_today) && rw.passed_today.includes(current.id)) return { ok:false, why:"passed_today" };
+    }
     return { ok:true };
   }
 
@@ -1312,7 +1318,7 @@
             engine = (raw && (raw._engine==="azure" || raw._engine==="gemini")) ? raw._engine : state.engine;   // the server may hand over to the other engine
             cost = costFor(engine, raw);
           }catch(aiErr){   // AI failed: keep the phone score; a backend limit is quiet, a real error is shown
-            if(aiErr && aiErr.quiet) gate = { ok:false, why:"resting" };
+            if(aiErr && aiErr.quiet) gate = { ok:false, why: aiErr.reason==="passes_done" ? "passes_done" : aiErr.reason==="student_daily" ? "checks_done" : "resting" };
             else { gate = { ok:false, why:"failed" }; showScoreError((aiErr && aiErr.message) ? aiErr.message : String(aiErr)); }
           }
         }
@@ -1347,7 +1353,7 @@
     const txt=await res.text(); let body=null; try{ body=txt?JSON.parse(txt):null; }catch(e){}
     if(res.status===429 && body && body.fallback){   // an AI limit from the backend: quietly use the phone score
       if(body.reason==="signin_needed") needSignin();
-      const e=new Error("AI limit"); e.quiet=true; throw e;
+      const e=new Error("AI limit"); e.quiet=true; e.reason=body.reason; throw e;
     }
     if(!res.ok){
       const detail=(body&&(body.error||body.message)) || txt.slice(0,500) || res.statusText;
@@ -1562,7 +1568,14 @@
       : why==="rough"
       ? '<b>On-device scoring.</b> &#127908; Read it smoothly (' + AI_GATE + '+) to unlock the pronunciation check. This reading: ' + r.overall.toFixed(1) + '.'
       : why==="mastered"
-      ? '<b>&#10003; Pronunciation mastered.</b> You have already nailed the pronunciation of this sentence, so this reading was scored on your phone, free.'
+      ? (rw && rw.rules===2 ? '<b>&#10003; Sentence mastered.</b> You have already mastered this sentence, so this reading was scored on your phone. Try another sentence!'
+                            : '<b>&#10003; Pronunciation mastered.</b> You have already nailed the pronunciation of this sentence, so this reading was scored on your phone, free.')
+      : why==="passes_done"
+      ? '<b>You have passed ' + ((rw&&rw.today&&rw.today.pass_limit)||5) + ' sentences today. Well done!</b> That is the most that can earn points in a day, so this reading was scored on your phone. Come back tomorrow for more.'
+      : why==="checks_done"
+      ? '<b>You have used today\'s AI checks.</b> This reading was scored on your phone. Come back tomorrow to pass more sentences.'
+      : why==="passed_today"
+      ? '<b>&#10003; You passed this sentence today.</b> Pass it again on another day to master it. This reading was scored on your phone.'
       : why==="resting"
       ? '<b>On-device scoring.</b> The pronunciation check is resting for now, so here is your score from the phone. Keep practising!'
       : why==="failed"
@@ -1821,6 +1834,7 @@
     const card=$("#rewardsCard");
     if(!rw){ card.hidden=true; return; }
     card.hidden=false;
+    if(rw.rules===2){ renderRewards2(); return; }
     const n=rw.next, pct=rw.pending ? 100 : barPct(rw.points,n);
     $("#rwNeed").textContent = rw.pending ? "Your gift is ready!" : morePts(n.need);
     $("#rwBox").classList.toggle("ready", !!rw.pending);
@@ -1841,6 +1855,27 @@
     rw.unlocks.badges.forEach(b=>chip(b.image ? b.name : b.icon+" "+b.name, b.image));
     rw.unlocks.themes.forEach(k=>chip("🎨 "+(ACCENTS[k]||k)));
     if(rw.unlocks.stars) chip("⭐ Gold Star ×"+rw.unlocks.stars);
+  }
+
+  /* New points rules (from 21 Dec 2026): no gifts or scratch cards. The card shows the
+     points and today's two small goals: 3 different sentences, and up to 5 passes. */
+  function renderRewards2(){
+    const t=rw.today||{}, need=t.sentences_needed||3, done=Math.min(need, t.sentences||0);
+    $("#rwLil").textContent="Your points";
+    $("#rwNeed").textContent=rw.points.toLocaleString()+" point"+(rw.points===1?"":"s");
+    $("#rwBox").textContent="\u2B50"; $("#rwBox").classList.remove("ready");
+    $("#rwGift").hidden=true; $("#btnResultGift").hidden=true;
+    const pct=Math.round(done/need*100);
+    $("#rwBar").setAttribute("aria-label","Sentences read today"); $("#rwBar").setAttribute("aria-valuenow",pct);
+    $("#rwBarFill").style.width=pct+"%";
+    $("#rwBarLab").textContent=(t.day_done ? "Practice day done \u2713" : "Today: "+done+" of "+need+" sentences")
+      +" \u00B7 Passes today: "+(t.passes||0)+" of "+(t.pass_limit||5);
+    $("#rwGiftsLab").textContent="Your points"; $("#rwPoints").textContent=rw.points.toLocaleString();
+    $("#rwShelf").innerHTML="";
+    const s=rw.stats||{}, sh=$("#rwShelf");
+    [(s.passed||0)+" passed", (s.mastered||0)+" mastered"].forEach(x=>{ const c=document.createElement("span"); c.className="rw-chip"; c.textContent=x; sh.appendChild(c); });
+    const pv=$("#btnPreviewCard"); if(pv){ pv.hidden=true; if(pv.nextElementSibling) pv.nextElementSibling.hidden=true; }
+    renderHint();
   }
 
   /* ---- the student's own progress: streak + last 7 days ---- */
@@ -1987,6 +2022,14 @@
         say((h.capped?CAPPED+"Beat a personal best to keep going! ":"")+"Your best on this sentence is "+Number(h.best).toFixed(1)+". Every point better earns +"+h.rate+".");
         quote(h.phrase_idx); go(h.phrase_idx); break;
       case "tomorrow": say(CAPPED+"Come back tomorrow to keep filling your bar!"); break;
+      // new points rules
+      case "start2":   say("Read "+h.need+" different sentences today to earn "+h.points+" points."); break;
+      case "day":      say("Read "+h.need+" more different sentence"+(h.need===1?"":"s")+" today to earn "+h.points+" points."); btn("Next sentence \u2192", ()=>nextOpen(state.idx)); break;
+      case "master2":
+        say("You passed this sentence before. Pass it again today to master it: +"+h.bonus+" points!");
+        quote(h.phrase_idx); go(h.phrase_idx); break;
+      case "pass":     say("Read a sentence smoothly and score 8+ on the AI check to pass it: +"+h.points+" points."); btn("Next sentence \u2192", ()=>nextOpen(state.idx)); break;
+      case "done_today": say(h.passes ? "You have passed 5 sentences today. Well done! Come back tomorrow for more." : "You have used today's AI checks. Come back tomorrow to pass more sentences."); break;
       default:         say("Read a new sentence to earn points."); btn("Next sentence →", ()=>nextOpen(state.idx));
     }
   }
@@ -1997,6 +2040,21 @@
     const L=rw && rw.last;
     if(!L || (before && before.last && before.last.attempt_id===L.attempt_id)) return;   // this take wasn't logged
     const add=(t,cls)=>{ const s=document.createElement("span"); if(cls) s.className=cls; s.textContent=t; g.appendChild(s); return s; };
+    if(rw.rules===2){   // new points rules
+      const tot=(L.day_points||0)+(L.pass_points||0)+(L.master_points||0), t=rw.today||{};
+      if(tot>0){
+        add("+"+tot+" points", L.pass_points>0||L.master_points>0 ? "pb" : "");
+        const bits=[]; if(L.master_points>0) bits.push("sentence mastered! \uD83C\uDFC6"); else if(L.pass_points>0) bits.push("sentence passed!");
+        if(L.day_points>0) bits.push("practice day done");
+        add(bits.join(" \u00B7 "),"note"); toast("+"+tot+" points");
+      }
+      else if(L.why==="passes_full") add("Good reading! You already have 5 passes today, so this one earns no points. Come back tomorrow.","zero");
+      else if(L.why==="same_day") add("You passed this sentence today. Pass it again on another day to master it.","zero");
+      else if(!t.day_done) add("Read "+Math.max(1,(t.sentences_needed||3)-(t.sentences||0))+" more different sentence(s) today for 10 points.","zero");
+      else if(t.passes>=t.pass_limit) add("No new points: you already have "+t.pass_limit+" passes today. Come back tomorrow for more.","zero");
+      else add("No new points this time. Score 8+ on the AI check to pass a sentence.","zero");
+      g.hidden=false; return;
+    }
     const total=L.practice+L.pb_points+L.mastery_points;
     const unlocked = !!rw.pending && (!before || before.pending!==rw.pending);
     if(total>0){

@@ -160,6 +160,11 @@ pc_page_start('Gifts & points', 'gifts', $me);
 </style>
 <div class="stack">
 
+  <div class="card" style="border-color:#e8a23d">
+    <b>Scratch cards and the points rules on this page end on 21 Dec 2026.</b>
+    <p class="hint" style="margin-top:6px">From that day points restart from zero under the new rules: 10 for a practice day (3 different sentences), 20 to pass a sentence on the AI check, 30 more to master it on another day. No new scratch cards unlock. This page still shows the old rules and the gifts already won.</p>
+  </div>
+
   <div class="card" id="points">
     <div class="section-t">Points rules</div>
     <form method="post" class="row">
