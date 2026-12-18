@@ -70,7 +70,7 @@ Announced every Monday, per college. Each is a **Rs 40 gift and one bonus star**
 
 | Award | Rule |
 |---|---|
-| English Champion | Most points that week |
+| English Champion | Most points that week, with 4+ practice days |
 | Rising Star | Biggest rise in the student's own average AI score over the week before, with 4+ practice days |
 | Breakthrough Star | Lucky draw among that week's star earners with 10 stars or fewer (counted before that week's star) |
 
@@ -219,6 +219,7 @@ the three awards, read out all star earners, tick "Handed over".
 | 17 Dec 2026 | Bands by last sticker: Bronze 5-10, Silver 11-20, Gold 21+. Final prizes by band (pyramid) with a guaranteed gift in Silver and Gold. |
 | 17 Dec 2026 | Most improved prizes Rs 500 / 300 / 200, Silver and Bronze only; Gold gift raised to Rs 1,000 so climbing always pays. |
 | 17 Dec 2026 | Thin reserve (Rs 180) accepted. |
+| 18 Dec 2026 | English Champion also needs 4+ practice days that week, so every award winner is a star earner. |
 | 18 Dec 2026 | Practice day defined: midnight to midnight India time, 3+ different sentences, any score. Breakthrough Star: star earners with 10 stars or fewer; won once only; absent winner = draw again; reopens when all in the draw have won. |
 | 17 Dec 2026 | Azure is the single AI judge. Points restart from zero on 21 Dec; winners of the weeks ended 13 and 20 Dec stay recorded, staff-only. Scratch cards retired. Stars and weekly awards start when the build is live. |
 | 17 Dec 2026 | Sentence bank: 300 sentences, 12 sets of 25, next set opens at 80% mastered, four difficulty stages up to 14-16 words and 5 focus words; mixed situations; trainer then owner review. Challenge sentences dropped. Sets 2-5 drafted. |
