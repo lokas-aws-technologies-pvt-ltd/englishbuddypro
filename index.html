@@ -960,7 +960,14 @@
     const m = rw && rw.progress && rw.progress.mastered_list;
     return Array.isArray(m) && !!LIBRARY[i] && m.includes(LIBRARY[i].id);
   }
+  // New points rules: a sentence passed today cannot earn more until another day.
+  function isPassedToday(i){
+    const p = rw && rw.rules===2 && rw.passed_today;
+    return Array.isArray(p) && !!LIBRARY[i] && p.includes(LIBRARY[i].id);
+  }
   function nextOpen(from){
+    // first choice: a sentence that can still earn points today (not mastered, not passed today)
+    for(let k=1;k<=LIBRARY.length;k++){ const j=(from+k)%LIBRARY.length; if(!isMastered(j) && !isPassedToday(j)) return j; }
     for(let k=1;k<=LIBRARY.length;k++){ const j=(from+k)%LIBRARY.length; if(!isMastered(j)) return j; }
     return (from+1)%LIBRARY.length;   // everything mastered: keep reviewing in order
   }

@@ -421,7 +421,8 @@ is in `REWARDS-PLAN.md`.
   student's page in the backend. The Gifts tab still shows the old rules and gifts.
 - **Student app:** the gift card becomes "Your points" with today's progress ("Today: 2
   of 3 sentences · Passes today: 1 of 5") and one next step. Mastered sentences are
-  still skipped.
+  still skipped, and "New phrase" / "Next phrase" also skip a sentence passed today
+  (it cannot earn more until another day).
 - **Leaderboards:** "All time" means since the restart. The app no longer shows "Last
   week's top 3" for weeks played under the old rules; those winners (weeks of 7 and 14
   Dec) stay on the backend's Leaderboard tab > Weekly winners, for admin and teachers.
