@@ -35,6 +35,7 @@
   .pill { position: absolute; transform: translate(-50%,-50%); font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 7.5pt; letter-spacing: 1px;
           color: #fff; background: #b4500a; border-radius: 3mm; padding: 1mm 3mm; white-space: nowrap; box-shadow: 0 0.3mm 0.8mm rgba(0,0,0,.2); }
   .pill.finish { background: #2b2622; color: #f1d977; }
+  .pill.bronze { background: #fff3e2; color: #8a4a12; border: 0.35mm solid #a8642a; }
   .up { position: absolute; transform: translate(-50%,-50%) rotate(-90deg); font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 5.8pt; letter-spacing: .6px;
         color: #2b2622; background: #fff4c2; border: 0.3mm solid #b8901c; border-radius: 2mm; padding: .5mm 1.6mm; white-space: nowrap; }
   .lab { position: absolute; transform: translate(-50%,-50%) rotate(-90deg); font-family: "Segoe UI", Arial, sans-serif; color: #fff; font-weight: 800; font-size: 9pt;
@@ -78,7 +79,7 @@
   const xs = [28, 60.5, 93, 125.5, 158];
   const rowY = r => H - 8 - 15 - r * PITCH;          // r = 0 (bottom) .. 5 (top)
   const bands = [
-    { name: 'BRONZE', range: '1 – 10',  rows: [0, 1], g: ['#a8642a', '#cd7f32', '#e4a868'] },
+    { name: 'BRONZE', range: '5 – 10',  rows: [0, 1], g: ['#a8642a', '#cd7f32', '#e4a868'] },
     { name: 'SILVER', range: '11 – 20', rows: [2, 3], g: ['#8d939a', '#b8bec4', '#dfe3e7'] },
     { name: 'GOLD',   range: '21 – 30', rows: [4, 5], g: ['#b8901c', '#d4af37', '#f1d977'] },
   ];
@@ -113,6 +114,8 @@
     html += `<div class="up" style="left:${xs[0] - R}mm;top:${(rowY(r) + rowY(r + 1)) / 2}mm">${t}</div>`;
   });
   html += `<div class="pill" style="left:${xs[0]}mm;top:${H - 3.2}mm">START HERE ▲</div>`;
+  // Bronze (and a final prize) starts at 5 stars
+  html += `<div class="pill bronze" style="left:${xs[4]}mm;top:${H - 3.2}mm">BRONZE STARTS ▲</div>`;
   document.getElementById('board').innerHTML = html;
 </script>
 </body>
