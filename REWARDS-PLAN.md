@@ -172,8 +172,8 @@ Still open:
 6. **Timing.** Points restart on 21 Dec, but the new rules are not built. Either the
    first part of the build is live by 21 Dec, or the restart date moves. The owner has
    not yet given the go-ahead to build.
-7. **Colleges and class codes:** is each college one class code, or can several class
-   codes share one leaderboard and one budget?
+7. ~~Colleges and class codes~~ Decided 20 Dec 2026: one college = one class code
+   (one leaderboard, one budget).
 8. Should the phone score later be made stricter (check the words, not only speed)?
 
 ## 10. What would be built
