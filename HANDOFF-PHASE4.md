@@ -46,6 +46,7 @@ and how to check it) and `AI-ROADMAP.md`.** This file is not deployed.
 |---|---|
 | `points_lib.php` | **All points, stars, awards and final-board rules** (old rules `pc_compute_v1`, new rules `pc_compute_v2`, `pc_status_v2`, `pc_save_star_weeks`, `pc_draw_breakthrough`, `pc_final_board`, `pc_freeze_final`) |
 | `rewards.php` | student status and leaderboard for the app; saves finished weeks |
+| `admin_sentences.php` | Sentences tab: sets table (Open/Close Set N), Import a set, 5 focus words, batched voice clips |
 | `admin_stars.php` | Stars & awards tab: weekly stars/awards with ticks, Absent: draw again, standings; **Final prizes (15 May)** view with budget and CSV |
 | `ai_lib.php` | engine switch, limits (only successful checks count; `passes_done` after 5 passes) |
 | `score.php` / `score_gemini.php` | Azure / Gemini checks |
@@ -76,13 +77,13 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
   problem, ask for a screenshot.
 
 ## 5. Open work
-1. **Part 3, sentence bank** (not built; `REWARDS-PLAN.md` §8): 300 sentences in 12 sets
-   of 25, next set opens at 80% mastered, four difficulty stages up to 14-16 words and 5
-   focus words, mixed situations, single sentences. **Sets 2-5 drafted** in
-   `docs/sentences/` and waiting for the trainer's review, then the owner's approval.
-   Build list: set numbers, per-student unlock, up to 5 focus words (today 2), bulk
-   import on the Sentences tab, audio, "Set 3 · 12 of 25 mastered" in the app. Then draft
-   Sets 6-12. Check the phone score's pause rule on longer sentences.
+1. **Part 3, sentence bank: built and merged to `main` on 20 Dec 2026** (see `DEPLOY.md`,
+   "Sentence bank"; ask the owner whether it is deployed). Sets, up to 5 focus words,
+   per-student unlock at 80% mastered, Open/Close set and Import on the Sentences tab,
+   free breath at commas in the phone score. **Sets 2-5 are drafted in `docs/sentences/`
+   but not imported**: they wait for the trainer's review and the owner's approval, then
+   import, make voice clips, Open Set 2. Next content job: draft Sets 6-12 (§8 ladder).
+   Note: everyone restarts Set 1 mastery under the new rules (since 21 Dec).
 2. **Two-week data check, due Mon 4 Jan 2027** (a scheduled reminder was set in the
    phase 3 session; it may not reach a new session, so raise it yourself). Ask the owner
    for a fresh database export (same kind as the 16 Dec CSV). Report: practice days made
