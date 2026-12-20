@@ -55,6 +55,7 @@ try {
   pc_points_init($pdo);   // points rules from the backend (points_lib.php)
 
   pc_require_student_session($pdo, $code, $roll, $d['token'] ?? '');   // passwords required: signed-in phones only
+  pc_save_star_weeks($pdo);   // last week's stars and awards, saved once after Monday
 
   $st = $pdo->prepare("SELECT id, name FROM students WHERE class_code=? AND roll_no=?");
   $st->execute([$code, $roll]);
@@ -87,7 +88,18 @@ try {
       $wr[] = ['rank'=>(int)$r['rank_no'], 'name'=>($r['name'] !== null && $r['name'] !== '') ? $r['name'] : 'Roll ' . $r['roll_no'], 'roll'=>$r['roll_no'], 'points'=>(int)$r['points'], 'me'=>(int)$r['student_id'] === $sid];
     // winners of weeks played under the old rules stay in the backend only (staff logins)
     if ($wr && (!pc_v2_on() || pc_week_mode($lw) === 2)) $lastWeek = ['week_start'=>$lw, 'rows'=>$wr];
-    echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all'), 'last_week'=>$lastWeek]);
+    // last week's three awards (stars and awards, from stars_start)
+    $lastAwards = null;
+    if ($lw >= pc_stars_start($pdo)) {
+      $st = $pdo->prepare("SELECT s.kind, s.student_id, st.roll_no, st.name FROM stars s JOIN students st ON st.id = s.student_id
+                           WHERE s.class_code=? AND s.week_start=? AND s.kind IN ('C','R','B') AND s.voided_at IS NULL ORDER BY FIELD(s.kind,'C','R','B')");
+      $st->execute([$cls, $lw]);
+      $aw = [];
+      foreach ($st->fetchAll() as $r) $aw[] = ['award'=>PC_AWARDS[$r['kind']], 'name'=>(string)$r['name'] !== '' ? $r['name'] : 'Roll ' . $r['roll_no'], 'me'=>(int)$r['student_id'] === $sid];
+      $lastAwards = ['week_start'=>$lw, 'rows'=>$aw];
+      $lastWeek = null;   // the awards replace last week's top 3
+    }
+    echo json_encode(['ok'=>true, 'class'=>$cls, 'week_start'=>$weekStart, 'week'=>$board('week'), 'all'=>$board('all'), 'last_week'=>$lastWeek, 'last_awards'=>$lastAwards]);
     exit;
   }
 

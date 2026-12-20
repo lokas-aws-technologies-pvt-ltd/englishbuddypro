@@ -280,7 +280,10 @@ try {
     $wins = $st->fetchAll();
     $notes = null;
     if ($withNotes) { $st = $pdo->prepare("SELECT staff_name, note, created_at FROM student_notes WHERE student_id=? ORDER BY created_at DESC"); $st->execute([$id]); $notes = $st->fetchAll(); }
-    api_out($base + ['student' => $s, 'points_rules' => pc_v2_on() ? 'new (from ' . substr(pc_v2_start(), 0, 10) . ')' : 'old',
+    $st = $pdo->prepare("SELECT week_start, kind, handed_at, voided_at FROM stars WHERE student_id=? ORDER BY week_start, kind"); $st->execute([$id]);
+    $starRows = $st->fetchAll();
+    $nStars = count(array_filter($starRows, function ($r) { return $r['voided_at'] === null; }));
+    api_out($base + ['student' => $s, 'stars_total' => $nStars, 'band' => pc_band($nStars), 'stars' => $starRows, 'points_rules' => pc_v2_on() ? 'new (from ' . substr(pc_v2_start(), 0, 10) . ')' : 'old',
                      'points_total' => $c['total'], 'sentences_mastered' => $c['mastered'] ?? null, 'sentences_passed' => $c['passed'] ?? null,
                      'gift_cards' => $cards, 'weekly_wins' => $wins] + ($withNotes ? ['notes' => $notes] : []) + ['readings' => $rows]);
 

@@ -538,9 +538,149 @@ function pc_status_v2($pdo, $sid, $name, $rows, $today) {
     'passed_today'=>$passedToday,
     'hint'=>$hint,
     'progress'=>$prog,
+    'stars'=>pc_student_stars($pdo, $sid, $c, $today),
     'pron_mastered'=>array_map('intval', array_keys($c['mastered'])),
     'unlocks'=>['themes'=>[], 'badges'=>[], 'title'=>null, 'stars'=>0],
   ];
+}
+
+/* ---------------- stars and weekly awards ----------------
+   From the Monday in the setting stars_start (set automatically to the first Monday after
+   this was released; the admin can change it on the Stars tab), every finished week
+   (Monday to Sunday) is saved once per class, on the first request after it ends:
+     W  weekly star        : 4+ practice days that week (a practice day = 3+ different
+                             sentences read that day, as for the 10 points)
+     C  English Champion   : most points that week, among star earners; not won the week before
+     R  Rising Star        : biggest rise in average AI score (Azure) over the week before,
+                             among star earners with 3+ AI-scored readings in both weeks
+     B  Breakthrough Star  : random draw among star earners with 10 stars or fewer before that
+                             week; each student wins it once, until everyone in the draw has
+     One award per student per week. Each award is a gift and a bonus star. If the student
+     drawn for B is absent, staff void it on the Stars tab and the draw runs again. */
+const PC_STAR_DAYS     = 4;
+const PC_BT_MAX_STARS  = 10;
+const PC_RS_MIN_AI     = 3;
+const PC_AWARDS = ['C'=>'English Champion', 'R'=>'Rising Star', 'B'=>'Breakthrough Star'];
+
+function pc_stars_start($pdo) {
+  $d = (string)pc_setting($pdo, 'stars_start', '');
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) {
+    $d = (int)date('N') === 1 ? date('Y-m-d') : date('Y-m-d', strtotime('next monday'));
+    if ($d < substr(pc_v2_start(), 0, 10)) $d = substr(pc_v2_start(), 0, 10);
+    try { pc_set_setting($pdo, 'stars_start', $d); } catch (Throwable $e) {}
+  }
+  return $d;
+}
+function pc_band($stars) { return $stars >= 21 ? 'Gold' : ($stars >= 11 ? 'Silver' : ($stars >= 5 ? 'Bronze' : '')); }
+
+/* Practice days, points and AI scores of every student of a class for one week. */
+function pc_week_facts($pdo, $class, $w) {
+  pc_points_init($pdo);
+  $end = date('Y-m-d', strtotime($w . ' +7 days')); $prev = date('Y-m-d', strtotime($w . ' -7 days'));
+  $st = $pdo->prepare("SELECT id, roll_no, name FROM students WHERE class_code=?"); $st->execute([$class]);
+  $students = $st->fetchAll();
+  $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
+                       FROM attempts a JOIN students s ON s.id = a.student_id
+                       WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
+  $st->execute([$class, $end]);
+  $by = []; foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
+  $out = [];
+  foreach ($students as $s) {
+    $id = (int)$s['id']; $rows = $by[$id] ?? [];
+    $c = pc_compute($rows, 2);
+    $days = 0; foreach ($c['practiceDay'] as $d => $p) if ($p > 0 && $d >= $w && $d < $end) $days++;
+    $before = pc_compute(array_values(array_filter($rows, function ($r) use ($w) { return $r['created_at'] < $w; })), 2)['total'];
+    $ai = function ($from, $to) use ($rows) { $sum = 0; $n = 0;
+      foreach ($rows as $r) if ($r['created_at'] >= $from && $r['created_at'] < $to && pc_valid($r) && in_array((string)$r['engine'], PC_V2_JUDGES, true)) { $sum += (float)$r['overall']; $n++; }
+      return [$n, $n ? $sum / $n : null]; };
+    [$n1, $a1] = $ai($w, $end); [$n0, $a0] = $ai($prev, $w);
+    $out[$id] = ['id'=>$id, 'roll_no'=>$s['roll_no'], 'name'=>(string)$s['name'], 'days'=>$days,
+                 'points'=>max(0, $c['total'] - $before), 'ai_n'=>$n1, 'ai_avg'=>$a1, 'ai_prev_n'=>$n0, 'ai_prev_avg'=>$a0];
+  }
+  return $out;
+}
+/* Save every finished week since stars_start, once (like the weekly winners). */
+function pc_save_star_weeks($pdo) {
+  try {
+    pc_points_init($pdo);
+    $thisWeek = pc_week_start($pdo);
+    $start = pc_stars_start($pdo);
+    if ($thisWeek <= $start) return;                                          // no finished week yet
+    if (pc_setting($pdo, 'stars_saved_for', '') === $thisWeek) return;
+    if ((int)$pdo->query("SELECT GET_LOCK('eb_star_weeks', 10)")->fetchColumn() !== 1) return;
+    try {
+      if (pc_setting($pdo, 'stars_saved_for', '') === $thisWeek) return;
+      foreach ($pdo->query("SELECT DISTINCT class_code FROM students")->fetchAll(PDO::FETCH_COLUMN) as $class) {
+        for ($w = $start; $w < $thisWeek; $w = date('Y-m-d', strtotime($w . ' +7 days'))) {
+          $st = $pdo->prepare("SELECT 1 FROM star_weeks WHERE class_code=? AND week_start=?"); $st->execute([$class, $w]);
+          if (!$st->fetch()) pc_save_star_week($pdo, $class, $w);
+        }
+      }
+      pc_set_setting($pdo, 'stars_saved_for', $thisWeek);
+    } finally { $pdo->query("SELECT RELEASE_LOCK('eb_star_weeks')"); }
+  } catch (Throwable $e) { /* tried again on the next request */ }
+}
+function pc_save_star_week($pdo, $class, $w) {
+  $facts = pc_week_facts($pdo, $class, $w);
+  $prevW = date('Y-m-d', strtotime($w . ' -7 days'));
+  $st = $pdo->prepare("SELECT student_id, kind FROM stars WHERE class_code=? AND week_start=? AND kind<>'W' AND voided_at IS NULL"); $st->execute([$class, $prevW]);
+  $lastKind = []; foreach ($st->fetchAll() as $r) $lastKind[(int)$r['student_id']][$r['kind']] = true;
+  $earners = array_filter($facts, function ($f) { return $f['days'] >= PC_STAR_DAYS; });
+  $ins = $pdo->prepare("INSERT IGNORE INTO stars (student_id, class_code, week_start, kind) VALUES (?,?,?,?)");
+  $pdo->beginTransaction();
+  try {
+    foreach ($earners as $f) $ins->execute([$f['id'], $class, $w, 'W']);
+    $got = [];
+    // English Champion: most points; ties by higher average AI score, then roll number
+    $c = array_values(array_filter($earners, function ($f) use ($lastKind) { return $f['points'] > 0 && empty($lastKind[$f['id']]['C']); }));
+    usort($c, function ($a, $b) { return ($b['points'] <=> $a['points']) ?: (($b['ai_avg'] ?? 0) <=> ($a['ai_avg'] ?? 0)) ?: strnatcasecmp($a['roll_no'], $b['roll_no']); });
+    if ($c) { $ins->execute([$c[0]['id'], $class, $w, 'C']); $got[$c[0]['id']] = true; }
+    // Rising Star: biggest rise in own average AI score; ties by points
+    $r = array_values(array_filter($earners, function ($f) use ($lastKind, $got) {
+      return empty($got[$f['id']]) && empty($lastKind[$f['id']]['R']) && $f['ai_n'] >= PC_RS_MIN_AI && $f['ai_prev_n'] >= PC_RS_MIN_AI && $f['ai_avg'] > $f['ai_prev_avg']; }));
+    usort($r, function ($a, $b) { return (($b['ai_avg'] - $b['ai_prev_avg']) <=> ($a['ai_avg'] - $a['ai_prev_avg'])) ?: ($b['points'] <=> $a['points']) ?: strnatcasecmp($a['roll_no'], $b['roll_no']); });
+    if ($r) $ins->execute([$r[0]['id'], $class, $w, 'R']);
+    $pdo->prepare("INSERT IGNORE INTO star_weeks (class_code, week_start) VALUES (?,?)")->execute([$class, $w]);
+    $pdo->commit();
+  } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+  pc_draw_breakthrough($pdo, $class, $w);
+}
+/* The Breakthrough draw for one class-week (also run again after an absent winner is voided).
+   Returns the student id drawn, or null. */
+function pc_draw_breakthrough($pdo, $class, $w) {
+  $q = function ($sql, $args) use ($pdo) { $st = $pdo->prepare($sql); $st->execute($args); return $st->fetchAll(); };
+  if ($q("SELECT 1 FROM stars WHERE class_code=? AND week_start=? AND kind='B' AND voided_at IS NULL", [$class, $w])) return null;   // already drawn
+  $prevW = date('Y-m-d', strtotime($w . ' -7 days'));
+  $earners = array_map('intval', array_column($q("SELECT student_id FROM stars WHERE class_code=? AND week_start=? AND kind='W'", [$class, $w]), 'student_id'));
+  $awarded = array_flip(array_map('intval', array_column($q("SELECT student_id FROM stars WHERE class_code=? AND week_start=? AND kind IN ('C','R') AND voided_at IS NULL", [$class, $w]), 'student_id')));
+  $voided  = array_flip(array_map('intval', array_column($q("SELECT student_id FROM stars WHERE class_code=? AND week_start=? AND kind='B' AND voided_at IS NOT NULL", [$class, $w]), 'student_id')));
+  $lastB   = array_flip(array_map('intval', array_column($q("SELECT student_id FROM stars WHERE class_code=? AND week_start=? AND kind='B' AND voided_at IS NULL", [$class, $prevW]), 'student_id')));
+  $everB   = array_flip(array_map('intval', array_column($q("SELECT student_id FROM stars WHERE class_code=? AND week_start<? AND kind='B' AND voided_at IS NULL", [$class, $w]), 'student_id')));
+  $before = []; foreach ($q("SELECT student_id, COUNT(*) n FROM stars WHERE class_code=? AND week_start<? AND voided_at IS NULL GROUP BY student_id", [$class, $w]) as $r) $before[(int)$r['student_id']] = (int)$r['n'];
+  $cand = array_values(array_filter($earners, function ($id) use ($awarded, $voided, $lastB, $before) {
+    return !isset($awarded[$id]) && !isset($voided[$id]) && !isset($lastB[$id]) && ($before[$id] ?? 0) <= PC_BT_MAX_STARS; }));
+  if (!$cand) return null;
+  $fresh = array_values(array_filter($cand, function ($id) use ($everB) { return !isset($everB[$id]); }));
+  $pool = $fresh ?: $cand;   // everyone in the draw has won once: open to all of them again
+  $win = $pool[random_int(0, count($pool) - 1)];
+  $pdo->prepare("INSERT IGNORE INTO stars (student_id, class_code, week_start, kind) VALUES (?,?,?,'B')")->execute([$win, $class, $w]);
+  return $win;
+}
+/* One student's stars for the app and the student page. */
+function pc_student_stars($pdo, $sid, $c, $today) {
+  $start = pc_stars_start($pdo);
+  $out = ['on'=>$today >= $start, 'start'=>$start, 'total'=>0, 'due'=>0, 'band'=>'', 'week_days'=>0, 'need'=>PC_STAR_DAYS, 'awards'=>[]];
+  if (!$sid) return $out;
+  $st = $pdo->prepare("SELECT kind, week_start, handed_at FROM stars WHERE student_id=? AND voided_at IS NULL ORDER BY week_start");
+  $st->execute([$sid]);
+  foreach ($st->fetchAll() as $r) {
+    $out['total']++; if ($r['handed_at'] === null) $out['due']++;
+    if ($r['kind'] !== 'W') $out['awards'][] = ['kind'=>$r['kind'], 'name'=>PC_AWARDS[$r['kind']] ?? $r['kind'], 'week_start'=>$r['week_start']];
+  }
+  $out['band'] = pc_band($out['total']);
+  $ws = date('Y-m-d', strtotime($today . ' -' . ((int)date('N', strtotime($today)) - 1) . ' days'));
+  foreach (($c['practiceDay'] ?? []) as $d => $p) if ($p > 0 && $d >= $ws && $d <= $today) $out['week_days']++;
+  return $out;
 }
 
 /* ---------------- Students tiles: colour from the last 7 days ---------------- */

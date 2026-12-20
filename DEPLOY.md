@@ -443,3 +443,38 @@ date is 21 Dec 2026. Moving it back after the switch is not supported.
 
 Not built yet (later parts): stars and the "Stars due" list, the three weekly awards,
 the sentence bank, bands and final prizes.
+
+## Stars and weekly awards (Part 2 of the rewards revamp)
+New backend tab **Stars & awards** (`admin_stars.php`, in `.cpanel.yml`). New tables
+`stars` and `star_weeks` are created automatically.
+
+**When it starts.** The first time the new code runs, the start date is set to the next
+Monday (or today, if today is a Monday): deploying on Sunday 20 Dec means stars count from
+**Mon 21 Dec**, and the first stars and awards appear on **Mon 28 Dec**. The admin can
+change the start date on the Stars & awards tab until the first week has been saved.
+
+**What happens every Monday** (on the first visit after midnight, India time), for each
+class and the week that just ended:
+- **Weekly star** for every student with 4 or more practice days (a practice day = 3 or
+  more different sentences read that day).
+- **English Champion:** most points that week, among star earners; not won the week before.
+  Ties: higher average AI score, then roll number.
+- **Rising Star:** biggest rise in average AI (Azure) score over the week before, among
+  star earners with at least 3 AI-scored readings in both weeks; not won the week before.
+  If nobody qualifies, there is no Rising Star that week.
+- **Breakthrough Star:** a random draw among star earners with 10 stars or fewer (before
+  that week); each student wins it once, until everyone in the draw has won; not won the
+  week before. **Absent: draw again** on the tab gives it to someone else.
+- One award per student per week. Each award = a gift (Rs 40) and a bonus star.
+
+**On the tab:** each week's awards and star earners with **Gift and star given** /
+**Star given** ticks (and "Mark all weekly stars given"); totals still to hand over; and
+each student's stars, band (Bronze 5-10, Silver 11-20, Gold 21+), stickers still to give
+and practice days so far this week. Teachers see only their own classes.
+
+**In the app:** the points card shows "Stars: 4 · Practised 2 of 4 days this week" and
+"You earned a star! Collect it from your teacher" while stickers are not yet ticked. The
+leaderboard shows last week's three awards instead of last week's top 3.
+
+**Check on Mon 28 Dec:** Stars & awards tab lists the week of 21 Dec with its star
+earners and awards; a student's app shows their stars.

@@ -433,6 +433,10 @@
   #lbCard[hidden]{ display:none !important; }
   .rw-links{ display:flex; justify-content:flex-end; gap:18px; margin:14px 0 -4px; }
   .rw-links .rw-more{ margin:0; }
+  .rw-stars{ margin-top:10px; padding:9px 12px; border-radius:var(--r-sm); background:var(--accent-soft, #fff0e3); font-size:14px; }
+  .rw-stars[hidden]{ display:none; }
+  .rw-stars b{ font-weight:700; }
+  .rw-stars .due{ display:block; margin-top:3px; font-weight:600; color:var(--accent, #b4500a); }
   .lb-last{ margin-top:14px; padding:11px 13px; border:1px solid var(--line-soft); border-radius:var(--r-sm); background:var(--ground); font-size:14px; }
   .lb-last[hidden]{ display:none; }
   .lb-last b{ display:block; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
@@ -644,6 +648,7 @@
       </div>
       <div class="rw-bar" role="progressbar" aria-label="Points toward your next gift" id="rwBar" aria-valuemin="0" aria-valuemax="100"><i id="rwBarFill"></i></div>
       <div class="rw-barlab"><span id="rwBarLab"></span></div>
+      <div class="rw-stars" id="rwStars" hidden></div>
       <button class="btn accent rw-gift" id="rwGift" type="button" hidden>&#127873; Tap to scratch your gift</button>
       <div class="rw-hint" id="rwHint"></div>
       <div class="rw-links">
@@ -1882,7 +1887,24 @@
     const s=rw.stats||{}, sh=$("#rwShelf");
     [(s.passed||0)+" passed", (s.mastered||0)+" mastered"].forEach(x=>{ const c=document.createElement("span"); c.className="rw-chip"; c.textContent=x; sh.appendChild(c); });
     const pv=$("#btnPreviewCard"); if(pv){ pv.hidden=true; if(pv.nextElementSibling) pv.nextElementSibling.hidden=true; }
+    renderStars();
     renderHint();
+  }
+
+  /* Stars for the Certificate of Effort: one a week for 4+ practice days. */
+  function renderStars(){
+    const S=rw.stars, el=$("#rwStars");
+    if(!S){ el.hidden=true; return; }
+    el.hidden=false; el.textContent="";
+    const fmtD=d=>{ const x=new Date(d+"T00:00:00"); return x.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}); };
+    const line=document.createElement("div");
+    if(!S.on){ line.textContent="\u2B50 Stars for your certificate start on "+fmtD(S.start)+". Practise on 4 days in a week to earn one."; el.appendChild(line); return; }
+    const b=document.createElement("b"); b.textContent="\u2B50 Stars: "+S.total+(S.band?" \u00B7 "+S.band:"");
+    line.appendChild(b);
+    line.append(S.week_days>=S.need ? " \u00B7 This week's star earned \u2713" : " \u00B7 Practised "+S.week_days+" of "+S.need+" days this week");
+    el.appendChild(line);
+    if(S.due>0){ const d=document.createElement("span"); d.className="due";
+      d.textContent="You earned "+(S.due===1?"a star":S.due+" stars")+"! Collect "+(S.due===1?"it":"them")+" from your teacher."; el.appendChild(d); }
   }
 
   /* ---- the student's own progress: streak + last 7 days ---- */
@@ -1971,6 +1993,16 @@
       lbData.last_week.rows.forEach(r=>{
         const d=document.createElement("div"); d.textContent=(MD[r.rank]||("#"+r.rank))+" "+r.name;
         const sm=document.createElement("small"); sm.textContent=r.points+" pts"; d.appendChild(sm);
+        if(r.me){ const y=document.createElement("span"); y.className="you"; y.textContent="You"; d.appendChild(y); }
+        last.appendChild(d);
+      });
+      last.hidden=false;
+    }
+    if(lbData && lbData.last_awards && Array.isArray(lbData.last_awards.rows) && lbData.last_awards.rows.length){   // last week's three awards
+      const t=document.createElement("b"); t.textContent="\uD83C\uDFC6 Last week's awards"; last.appendChild(t);
+      lbData.last_awards.rows.forEach(r=>{
+        const d=document.createElement("div"); d.textContent=r.name;
+        const sm=document.createElement("small"); sm.textContent=r.award; d.appendChild(sm);
         if(r.me){ const y=document.createElement("span"); y.className="you"; y.textContent="You"; d.appendChild(y); }
         last.appendChild(d);
       });

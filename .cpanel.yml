@@ -31,6 +31,7 @@ deployment:
     - /bin/cp -f rewards.php $DEPLOYPATH
     - /bin/cp -f points_lib.php $DEPLOYPATH
     - /bin/cp -f admin_leaderboard.php $DEPLOYPATH
+    - /bin/cp -f admin_stars.php $DEPLOYPATH
     - /bin/cp -f admin_dev.php $DEPLOYPATH
     - /bin/cp -f admin_student.php $DEPLOYPATH
     - /bin/cp -f .htaccess $DEPLOYPATH

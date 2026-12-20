@@ -239,6 +239,30 @@ function pc_ensure_schema($pdo){
     if (!$have) $pdo->exec("ALTER TABLE ai_calls ADD COLUMN http_status SMALLINT NULL AFTER ok, ADD COLUMN ms INT NULL AFTER http_status");
     pc_set_setting($pdo, 'schema_ai_calls2', '1');
   }
+  // stars and weekly awards (points_lib.php). One row per sticker: kind W = the weekly star
+  // (4+ practice days), C / R / B = English Champion / Rising Star / Breakthrough Star (each a
+  // gift and a bonus star). handed_at = the sticker (and gift) was handed over. voided_at = a
+  // Breakthrough winner who was absent: no star, and that week's draw ran again.
+  $pdo->exec("CREATE TABLE IF NOT EXISTS stars (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    student_id  INT NOT NULL,
+    class_code  VARCHAR(40) NOT NULL,
+    week_start  DATE NOT NULL,
+    kind        CHAR(1) NOT NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    handed_at   DATETIME NULL,
+    handed_by   VARCHAR(120) NULL,
+    voided_at   DATETIME NULL,
+    voided_by   VARCHAR(120) NULL,
+    UNIQUE KEY uniq_star (student_id, week_start, kind),
+    KEY idx_class_week (class_code, week_start)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $pdo->exec("CREATE TABLE IF NOT EXISTS star_weeks (
+    class_code VARCHAR(40) NOT NULL,
+    week_start DATE NOT NULL,
+    saved_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (class_code, week_start)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   // which class-weeks are saved (also weeks with no winners), so each is saved once
   $pdo->exec("CREATE TABLE IF NOT EXISTS weekly_saved (
     class_code VARCHAR(40) NOT NULL,

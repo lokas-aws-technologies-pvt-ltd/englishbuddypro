@@ -183,6 +183,10 @@ winners kept for staff only, and scratch cards retired. See `DEPLOY.md`, "New po
 rules from 21 Dec 2026". Part 2 = items 2-3 (stars, weekly awards), Part 3 = item 5
 (sentence bank, after the trainer's review), Part 4 = item 4 (bands, final board). Parts
 2-4 wait for the owner's go-ahead.
+**Part 2 (stars and weekly awards)** built and tested locally on 20 Dec 2026, on the
+owner's go-ahead: weekly stars, the three awards with the rules in section 5, the
+Stars & awards tab (`admin_stars.php`) with handed-over ticks and "Absent: draw again",
+and the stars line in the app. See `DEPLOY.md`, "Stars and weekly awards".
 
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
    messages; failed checks not counted.
