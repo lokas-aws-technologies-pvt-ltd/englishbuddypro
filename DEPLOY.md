@@ -524,6 +524,10 @@ until a new set is imported and opened.**
   the set (1-3 Easy, 4-6 Medium, 7+ Hard).
 - Each sentence has a **Set** field and up to **5 focus words**.
 - **Make missing voice clips** now does 15 sentences per click (press again until done).
+- **Sentence list (added 20 Dec, deployed):** one fold per set (click to open; Open all /
+  Close all), a search box (sentence, focus word, meaning or `#number`; matching sets open
+  with "N found"), and the arrows move a sentence only within its own set. After Edit,
+  Save or an arrow the page reopens that set at the sentence.
 
 **How students see sets:** Set 1, plus each open set they have unlocked by mastering
 **80%** (20 of 25) of the set before. Mastered = passed on the AI check on two different
@@ -534,6 +538,6 @@ days (new rules, since 21 Dec), so every student starts again from Set 1. The ap
 longer counted as a pause, so longer sentences are not marked down for natural breathing.
 (Affects Set 1 sentence 21, which has a comma.)
 
-**To add Sets 2-5 after approval:** import the approved rows, press Make missing voice
+**Sets 2-5: approved, imported and voiced on 20 Dec 2026.** For later sets: import the approved rows, press Make missing voice
 clips until every set shows no missing clips, read a few in the app, then press
 **Open Set 2** (and later Open Set 3, ...).

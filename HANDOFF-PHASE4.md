@@ -1,6 +1,7 @@
 # Handoff: English Buddy, phase 4
 
-Written 20 Dec 2026 at the end of the phase 3 session, for the next Claude session.
+Written 20 Dec 2026 at the end of the phase 3 session (last updated 20 Dec, evening),
+for the next Claude session.
 **Read this first, then `REWARDS-PLAN.md` (the agreed rules), `DEPLOY.md` (what is live
 and how to check it) and `AI-ROADMAP.md`.** This file is not deployed.
 `HANDOFF-PHASE3.md` is the older handoff, kept for history only.
@@ -46,7 +47,7 @@ and how to check it) and `AI-ROADMAP.md`.** This file is not deployed.
 |---|---|
 | `points_lib.php` | **All points, stars, awards and final-board rules** (old rules `pc_compute_v1`, new rules `pc_compute_v2`, `pc_status_v2`, `pc_save_star_weeks`, `pc_draw_breakthrough`, `pc_final_board`, `pc_freeze_final`) |
 | `rewards.php` | student status and leaderboard for the app; saves finished weeks |
-| `admin_sentences.php` | Sentences tab: sets table (Open/Close Set N), Import a set, 5 focus words, batched voice clips |
+| `admin_sentences.php` | Sentences tab: sets table (Open/Close Set N), sentence list folded by set with search (arrows move within a set), Import a set, 5 focus words, batched voice clips |
 | `admin_stars.php` | Stars & awards tab: weekly stars/awards with ticks, Absent: draw again, standings; **Final prizes (15 May)** view with budget and CSV |
 | `ai_lib.php` | engine switch, limits (only successful checks count; `passes_done` after 5 passes) |
 | `score.php` / `score_gemini.php` | Azure / Gemini checks |
@@ -72,18 +73,28 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
 - **Part 4, final prizes**: daily projection on the Stars & awards tab; board frozen at
   `final_at`. Bands Bronze 5-10, Silver 11-20, Gold 21+; prizes per `REWARDS-PLAN.md` §6;
   most improved Silver/Bronze only. Budget Rs 15,000 per college, thin reserve accepted.
+- **Part 3, sentence bank**: sets of 25, set field and up to 5 focus words, per-student
+  unlock at 80% mastered, Open/Close set and Import on the Sentences tab, free breath at
+  commas in the phone score. **Sets 2-5 (100 sentences) approved by the owner, imported
+  and voiced (100 clips) on 20 Dec.** Everyone restarts Set 1 mastery under the new rules.
+- **Sentences tab list** (20 Dec): one fold per set, search box, Open all / Close all,
+  arrows move a sentence only within its set.
 - **Not tested** against real Azure, real phones or the real midnight/Monday switches.
   First real checks: Mon 21 Dec (points) and Mon 28 Dec (stars). If the owner reports a
   problem, ask for a screenshot.
 
 ## 5. Open work
-1. **Part 3, sentence bank: built and merged to `main` on 20 Dec 2026** (see `DEPLOY.md`,
-   "Sentence bank"; deployed by 20 Dec). Sets, up to 5 focus words,
-   per-student unlock at 80% mastered, Open/Close set and Import on the Sentences tab,
-   free breath at commas in the phone score. **Sets 2-5 approved by the owner on 20 Dec
-   2026, imported live and voiced (100 clips).** Check with the owner which sets are open
-   (Open Set buttons). Next content job: draft Sets 6-12 (§8 ladder).
-   Note: everyone restarts Set 1 mastery under the new rules (since 21 Dec).
+1. **Sentence sets 6-12 (175 sentences) still to draft**, when the owner asks. Ladder
+   (`REWARDS-PLAN.md` §8): Set 6 = 9-11 words, 3 focus words; Sets 7-9 = 12-13 words,
+   4 focus words; Sets 10-12 = 14-16 words, 5 focus words. Same writing rules as Sets
+   2-5 (British spelling, numbers as words, no names, mixed situations 7/6/6/6, general
+   office English, single sentences). How Sets 2-5 went, and the way to repeat it: draft as
+   `set | situation | sentence | word=meaning; ...` text plus a review spreadsheet in
+   `docs/sentences/` (columns for trainer and "Owner approved"), show the owner a private
+   claude.ai review page (filter by set/situation, search, focus words underlined), record
+   the approval in `REWARDS-PLAN.md` and the spreadsheet; the owner imports, makes voice
+   clips and opens the sets. Longer sentences: watch the phone score's pause rule (a free
+   breath only at commas). Ask the owner which sets are open now (unknown on 20 Dec).
 2. **Two-week data check, due Mon 4 Jan 2027** (a scheduled reminder was set in the
    phase 3 session; it may not reach a new session, so raise it yourself). Ask the owner
    for a fresh database export (same kind as the 16 Dec CSV). Report: practice days made
@@ -102,6 +113,8 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
   guide two): student guide and staff guide, also shared as private claude.ai pages
   (student https://claude.ai/artifact/Q34jxbqwsgnf6yen6teE7j, staff
   https://claude.ai/artifact/UCpQCj3J6kcPYdzKDmvp1U). Keep them in step with any rule change.
+- **Sets 2-5 review page** (private claude.ai page): https://claude.ai/artifact/5mk9WMHUaBvg829MNoDbe3.
+  The approved spreadsheet is `docs/sentences/English-Buddy-Sentences-Sets-2-to-5.xlsx`.
 - **Certificate** (`docs/certificate/`, A4, 30 circles of 27 mm, 25 mm stickers).
 - First-week report and example journey pages exist only as claude.ai pages from the
   phase 3 session.
