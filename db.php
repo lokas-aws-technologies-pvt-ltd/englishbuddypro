@@ -257,6 +257,27 @@ function pc_ensure_schema($pdo){
     UNIQUE KEY uniq_star (student_id, week_start, kind),
     KEY idx_class_week (class_code, week_start)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  // the final board, saved once per class when the programme ends (final_at); never changes after
+  $pdo->exec("CREATE TABLE IF NOT EXISTS final_rows (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    class_code     VARCHAR(40) NOT NULL,
+    student_id     INT NOT NULL,
+    roll_no        VARCHAR(40) NOT NULL,
+    name           VARCHAR(80) NULL,
+    stars          INT NOT NULL,
+    band           VARCHAR(10) NOT NULL,
+    place          INT NULL,
+    points         INT NOT NULL,
+    avg_ai         DECIMAL(4,2) NULL,
+    ai_before      DECIMAL(4,2) NULL,
+    ai_after       DECIMAL(4,2) NULL,
+    prize_band     INT NOT NULL DEFAULT 0,
+    prize_improved INT NOT NULL DEFAULT 0,
+    frozen_at      DATETIME NOT NULL,
+    paid_at        DATETIME NULL,
+    paid_by        VARCHAR(120) NULL,
+    UNIQUE KEY uniq_final (class_code, student_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $pdo->exec("CREATE TABLE IF NOT EXISTS star_weeks (
     class_code VARCHAR(40) NOT NULL,
     week_start DATE NOT NULL,

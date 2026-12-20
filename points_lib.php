@@ -561,6 +561,89 @@ const PC_STAR_DAYS     = 4;
 const PC_BT_MAX_STARS  = 10;
 const PC_RS_MIN_AI     = 3;
 const PC_AWARDS = ['C'=>'English Champion', 'R'=>'Rising Star', 'B'=>'Breakthrough Star'];
+const PC_AWARD_RS = 40;   // gift per weekly award (budget view only)
+
+/* ---------------- the end of the programme (final board) ----------------
+   At final_at (setting; default 15 May 2027, 11:59 pm India time) the programme ends:
+   the last, part-finished week is saved at once (stars and awards up to final_at), and
+   each class's final board is saved in final_rows and never changes. Before that the
+   Stars & awards tab shows the board "as if the programme ended today".
+     Stars decide the band (Bronze 5-10, Silver 11-20, Gold 21+); points decide the place
+     within the band (ties: more stars, then higher average AI score, then roll number).
+     Prizes per class: PC_FINAL_PRIZES. Most improved (Silver and Bronze only): biggest
+     rise in average AI score from the first to the last active weeks (an active week has
+     3+ AI-scored readings; 4+ active weeks needed; compares the first k and last k weeks,
+     k = 3, or fewer if there are under 6), ties: more practice days. */
+const PC_FINAL_AT_DEFAULT = '2027-05-15 23:59:59';
+const PC_FINAL_PRIZES = ['Gold'=>[[2000], 1000], 'Silver'=>[[500, 400, 350], 300], 'Bronze'=>[[250, 250, 250, 250, 250, 250, 250, 250, 250, 250], 0]];
+const PC_IMPROVED_PRIZES = [500, 300, 200];
+const PC_BUDGET_RS = 15000;
+function pc_final_at($pdo) {
+  $v = (string)pc_setting($pdo, 'final_at', PC_FINAL_AT_DEFAULT);
+  return preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $v) ? $v : PC_FINAL_AT_DEFAULT;
+}
+function pc_is_final($pdo) { return date('Y-m-d H:i:s') > pc_final_at($pdo); }
+function pc_monday($d) { return date('Y-m-d', strtotime($d . ' -' . ((int)date('N', strtotime($d)) - 1) . ' days')); }
+function pc_final_week($pdo) { return pc_monday(substr(pc_final_at($pdo), 0, 10)); }
+
+/* The board for one class: live before final_at, from the readings up to final_at. */
+function pc_final_board($pdo, $class) {
+  pc_points_init($pdo);
+  $cut = pc_final_at($pdo);
+  $st = $pdo->prepare("SELECT id, roll_no, name FROM students WHERE class_code=?"); $st->execute([$class]);
+  $rowsOut = [];
+  $stars = []; $st2 = $pdo->prepare("SELECT student_id, COUNT(*) n FROM stars WHERE class_code=? AND voided_at IS NULL AND week_start<=? GROUP BY student_id");
+  $st2->execute([$class, pc_final_week($pdo)]); foreach ($st2->fetchAll() as $r) $stars[(int)$r['student_id']] = (int)$r['n'];
+  $q = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at FROM attempts a JOIN students s ON s.id = a.student_id
+                      WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
+  $q->execute([$class, $cut]);
+  $by = []; foreach ($q->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
+  foreach ($st->fetchAll() as $s) {
+    $id = (int)$s['id']; $rows = $by[$id] ?? [];
+    $c = pc_compute($rows, 2);
+    $wk = []; $sum = 0; $n = 0;
+    foreach ($rows as $r) if ($r['created_at'] >= pc_v2_start() && pc_valid($r) && in_array((string)$r['engine'], PC_V2_JUDGES, true)) {
+      $w = pc_monday(substr($r['created_at'], 0, 10)); $wk[$w][] = (float)$r['overall']; $sum += (float)$r['overall']; $n++; }
+    ksort($wk); $act = array_values(array_filter($wk, function ($v) { return count($v) >= PC_RS_MIN_AI; }));
+    $before = $after = null;
+    if (count($act) >= 4) {
+      $k = min(3, intdiv(count($act), 2));
+      $first = array_merge(...array_slice($act, 0, $k)); $last = array_merge(...array_slice($act, -$k));
+      $before = array_sum($first) / count($first); $after = array_sum($last) / count($last);
+    }
+    $nStars = $stars[$id] ?? 0;
+    $rowsOut[$id] = ['student_id'=>$id, 'roll_no'=>$s['roll_no'], 'name'=>(string)$s['name'], 'stars'=>$nStars, 'band'=>pc_band($nStars),
+      'points'=>$c['total'], 'days'=>count(array_filter($c['practiceDay'])), 'avg_ai'=>$n ? $sum / $n : null,
+      'ai_before'=>$before, 'ai_after'=>$after, 'place'=>null, 'prize_band'=>0, 'prize_improved'=>0];
+  }
+  // places and band prizes
+  foreach (PC_FINAL_PRIZES as $band => [$top, $rest]) {
+    $in = array_values(array_filter($rowsOut, function ($r) use ($band) { return $r['band'] === $band; }));
+    usort($in, function ($a, $b) { return ($b['points'] <=> $a['points']) ?: ($b['stars'] <=> $a['stars']) ?: (($b['avg_ai'] ?? 0) <=> ($a['avg_ai'] ?? 0)) ?: strnatcasecmp($a['roll_no'], $b['roll_no']); });
+    foreach ($in as $i => $r) { $rowsOut[$r['student_id']]['place'] = $i + 1; $rowsOut[$r['student_id']]['prize_band'] = $top[$i] ?? $rest; }
+  }
+  // most improved: Silver and Bronze only
+  $imp = array_values(array_filter($rowsOut, function ($r) { return in_array($r['band'], ['Silver', 'Bronze'], true) && $r['ai_before'] !== null && $r['ai_after'] > $r['ai_before']; }));
+  usort($imp, function ($a, $b) { return (($b['ai_after'] - $b['ai_before']) <=> ($a['ai_after'] - $a['ai_before'])) ?: ($b['days'] <=> $a['days']) ?: strnatcasecmp($a['roll_no'], $b['roll_no']); });
+  foreach (array_slice($imp, 0, count(PC_IMPROVED_PRIZES)) as $i => $r) $rowsOut[$r['student_id']]['prize_improved'] = PC_IMPROVED_PRIZES[$i];
+  return $rowsOut;
+}
+/* Save the final board of a class once, after final_at. */
+function pc_freeze_final($pdo, $class) {
+  if (!pc_is_final($pdo)) return;
+  $st = $pdo->prepare("SELECT 1 FROM final_rows WHERE class_code=? LIMIT 1"); $st->execute([$class]);
+  if ($st->fetch()) return;
+  $ins = $pdo->prepare("INSERT IGNORE INTO final_rows (class_code, student_id, roll_no, name, stars, band, place, points, avg_ai, ai_before, ai_after, prize_band, prize_improved, frozen_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())");
+  $r2 = function ($v) { return $v === null ? null : round($v, 2); };
+  $pdo->beginTransaction();
+  try {
+    foreach (pc_final_board($pdo, $class) as $r)
+      $ins->execute([$class, $r['student_id'], $r['roll_no'], $r['name'] !== '' ? $r['name'] : null, $r['stars'], $r['band'], $r['band'] !== '' ? $r['place'] : null,
+                     $r['points'], $r2($r['avg_ai']), $r2($r['ai_before']), $r2($r['ai_after']), $r['prize_band'], $r['prize_improved']]);
+    $pdo->commit();
+  } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+}
 
 function pc_stars_start($pdo) {
   $d = (string)pc_setting($pdo, 'stars_start', '');
@@ -582,7 +665,7 @@ function pc_week_facts($pdo, $class, $w) {
   $st = $pdo->prepare("SELECT a.student_id, a.id, a.phrase_idx, a.overall, a.duration_s, a.engine, a.created_at
                        FROM attempts a JOIN students s ON s.id = a.student_id
                        WHERE s.class_code=? AND a.created_at < ? ORDER BY a.student_id, a.created_at, a.id");
-  $st->execute([$class, $end]);
+  $st->execute([$class, min($end, pc_final_at($pdo))]);   // the last week stops at the end of the programme
   $by = []; foreach ($st->fetchAll() as $r) $by[(int)$r['student_id']][] = $r;
   $out = [];
   foreach ($students as $s) {
@@ -605,18 +688,22 @@ function pc_save_star_weeks($pdo) {
     pc_points_init($pdo);
     $thisWeek = pc_week_start($pdo);
     $start = pc_stars_start($pdo);
-    if ($thisWeek <= $start) return;                                          // no finished week yet
-    if (pc_setting($pdo, 'stars_saved_for', '') === $thisWeek) return;
+    $final = pc_is_final($pdo); $finalWeek = pc_final_week($pdo);
+    $key = $thisWeek . ($final ? ' final' : '');
+    if ($thisWeek <= $start && !$final) return;                                // no finished week yet
+    if (pc_setting($pdo, 'stars_saved_for', '') === $key) return;
     if ((int)$pdo->query("SELECT GET_LOCK('eb_star_weeks', 10)")->fetchColumn() !== 1) return;
     try {
-      if (pc_setting($pdo, 'stars_saved_for', '') === $thisWeek) return;
+      if (pc_setting($pdo, 'stars_saved_for', '') === $key) return;
       foreach ($pdo->query("SELECT DISTINCT class_code FROM students")->fetchAll(PDO::FETCH_COLUMN) as $class) {
-        for ($w = $start; $w < $thisWeek; $w = date('Y-m-d', strtotime($w . ' +7 days'))) {
+        // finished weeks; after the end of the programme also its last (part) week, and nothing later
+        for ($w = $start; $w <= $finalWeek && ($w < $thisWeek || $final); $w = date('Y-m-d', strtotime($w . ' +7 days'))) {
           $st = $pdo->prepare("SELECT 1 FROM star_weeks WHERE class_code=? AND week_start=?"); $st->execute([$class, $w]);
           if (!$st->fetch()) pc_save_star_week($pdo, $class, $w);
         }
+        if ($final) pc_freeze_final($pdo, $class);
       }
-      pc_set_setting($pdo, 'stars_saved_for', $thisWeek);
+      pc_set_setting($pdo, 'stars_saved_for', $key);
     } finally { $pdo->query("SELECT RELEASE_LOCK('eb_star_weeks')"); }
   } catch (Throwable $e) { /* tried again on the next request */ }
 }

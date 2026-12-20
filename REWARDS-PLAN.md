@@ -187,6 +187,11 @@ rules from 21 Dec 2026". Part 2 = items 2-3 (stars, weekly awards), Part 3 = ite
 owner's go-ahead: weekly stars, the three awards with the rules in section 5, the
 Stars & awards tab (`admin_stars.php`) with handed-over ticks and "Absent: draw again",
 and the stars line in the app. See `DEPLOY.md`, "Stars and weekly awards".
+**Part 4 (final prizes)** built and tested locally on 20 Dec 2026: the "Final prizes
+(15 May)" view on the Stars & awards tab, a live projection with the budget, and the board
+saved for good at the end (default Sat 15 May 2027, 11:59 pm). Most improved compares the
+first 3 and last 3 active weeks (2 and 2 when a student has 4-5); a student needs 4 or
+more active weeks to qualify. See `DEPLOY.md`, "Final prizes on 15 May".
 
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
    messages; failed checks not counted.

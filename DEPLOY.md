@@ -478,3 +478,31 @@ leaderboard shows last week's three awards instead of last week's top 3.
 
 **Check on Mon 28 Dec:** Stars & awards tab lists the week of 21 Dec with its star
 earners and awards; a student's app shows their stars.
+
+## Final prizes on 15 May (Part 4 of the rewards revamp)
+On the **Stars & awards** tab, the switch **Final prizes (15 May)**. A new table
+`final_rows` is created automatically. No new files.
+
+**Before the end:** the board shows "If the programme ended today": every student's
+stars, band and place in the band, the prize they would get, the most improved list, and
+the budget (weekly awards so far + final prizes vs Rs 15,000; certificates and stickers
+not counted). It changes every day. CSV download for planning.
+
+**The end of the programme** is **Sat 15 May 2027, 11:59 pm** (India time). The admin can
+change it on that page until it has passed. At that moment:
+- The last week (Mon 10 to Sat 15 May) is saved at once, counting only up to the end, with
+  its stars and awards. No weeks after it are saved.
+- Each class's final board is saved and **never changes again**. Staff tick **Prize given**
+  for each prize; the CSV lists who was paid.
+
+**Rules used** (from `REWARDS-PLAN.md` section 6): stars decide the band (Bronze 5-10,
+Silver 11-20, Gold 21+); points (since 21 Dec) decide the place in the band (ties: more
+stars, then higher average AI score, then roll number). Gold: Rs 2,000 for 1st, Rs 1,000
+for everyone else. Silver: Rs 500 / 400 / 350, Rs 300 for everyone else. Bronze: Rs 250
+each for the top 10. Most improved, Silver and Bronze only: Rs 500 / 300 / 200 for the
+biggest rise in average AI score between the first and the last active weeks (an active
+week has 3+ AI-scored readings; at least 4 active weeks needed; the first 3 and last 3
+weeks are compared, or 2 and 2 when there are 4 or 5). Ties: more practice days.
+
+**If the ceremony is on 15 May itself**, set the end earlier on that page (for example
+Fri 14 May, 11:59 pm), so the board is final before the ceremony.
