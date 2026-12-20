@@ -1,3 +1,6 @@
+> **Superseded.** Read `HANDOFF-PHASE4.md` instead. This file is kept for history; the
+> rewards revamp it describes as not built has since been built and deployed (20 Dec 2026).
+
 # Handoff: English Buddy, phase 3
 
 Written 16 Dec 2026 at the end of the phase 2 session, for the next Claude session.
