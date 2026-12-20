@@ -29,6 +29,7 @@
   .board svg.bg { position: absolute; inset: 0; width: 186mm; height: 207mm; }
   .spot { position: absolute; width: 27mm; height: 27mm; margin: -13.5mm 0 0 -13.5mm; border-radius: 50%; background: #fffdf8;
           border: 0.45mm dashed rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; box-shadow: 0 0.4mm 1mm rgba(0,0,0,.15); }
+  .spot.warm { border-radius: 3.5mm; background: #eaf2ec; border-color: rgba(40,90,60,.35); }   /* 1-4: before Bronze */
   .spot svg { width: 16mm; height: 16mm; }
   .spot svg path { fill: none; stroke: rgba(0,0,0,.15); stroke-width: 1.1; stroke-dasharray: 2 2; }
   .spot i { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-family: "Segoe UI", Arial, sans-serif; font-style: normal; font-weight: 800; font-size: 11pt; color: rgba(0,0,0,.28); }
@@ -103,7 +104,7 @@
   let html = svg, n = 1;
   for (let r = 0; r < ROWS; r++) {
     const order = r % 2 === 0 ? xs : [...xs].reverse();
-    order.forEach(x => { html += `<div class="spot" style="left:${x}mm;top:${rowY(r)}mm">${star}<i>${n++}</i></div>`; });
+    order.forEach(x => { html += `<div class="spot${n <= 4 ? ' warm' : ''}" style="left:${x}mm;top:${rowY(r)}mm">${star}<i>${n++}</i></div>`; });
   }
   bands.forEach(b => {
     const mid = (rowY(b.rows[0]) + rowY(b.rows[1])) / 2;
