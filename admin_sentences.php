@@ -2,9 +2,13 @@
 /**
  * English Buddy - backend: sentences (admin only).
  * ---------------------------------------------------------------------------
- * Add, edit, reorder, retire and restore practice sentences, each with a level
- * and up to two hard words with a short meaning. The app loads the active
- * sentences from library.php in this order.
+ * Add, edit, reorder, retire and restore practice sentences, each with a set
+ * number, a level and up to five focus (hard) words with a short meaning. The app
+ * loads the active sentences of the open sets from library.php in this order.
+ * Sentence bank: sets of 25 are opened to students one at a time ("Open Set N");
+ * each student then unlocks the next open set after mastering 80% of the one before.
+ * Bulk import: paste rows copied from the review spreadsheet (with its header row)
+ * or lines "set | situation | sentence | word=meaning; word=meaning".
  * Every sentence keeps a permanent number (students' scores refer to it), so
  * sentences are retired rather than deleted. Saving creates an Indian-English
  * voice clip (Azure "Neerja") when an Azure key is set; otherwise the app uses
@@ -18,6 +22,8 @@ $pdo = pc_db();
 pc_sentences($pdo);                          // loads the original 25 the first time
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
+const MAX_SET = 30;
+function level_for_set($n) { return $n <= 3 ? 'Easy' : ($n <= 6 ? 'Medium' : 'Hard'); }
 function wkey($s) { return preg_replace('/[^a-z]/', '', strtolower((string)$s)); }
 function in_sentence($word, $text) {        // same matching the app uses to underline a hard word
   $k = wkey($word);
@@ -34,12 +40,20 @@ function renumber_sentences($pdo) {
 function sentence_from_post() {
   $text = trim(preg_replace('/\s+/', ' ', (string)($_POST['text'] ?? '')));
   $level = in_array($_POST['level'] ?? '', LEVELS, true) ? $_POST['level'] : 'Easy';
+  $set = max(1, min(MAX_SET, (int)($_POST['set_no'] ?? 1)));
+  $words = [];
+  for ($k = 1; $k <= PC_MAX_FOCUS; $k++) $words[$k] = [(string)($_POST['word' . $k] ?? ''), (string)($_POST['meaning' . $k] ?? '')];
+  return check_sentence($text, $level, $set, $words);
+}
+/* Check one sentence; $words = [k => [word, meaning]]. Returns the clean row or throws. */
+function check_sentence($text, $level, $set, $words) {
+  $text = trim(preg_replace('/\s+/', ' ', (string)$text));
   if (mb_strlen($text) < 3 || mb_strlen($text) > 300) throw new Exception('The sentence should be 3 to 300 characters.');
-  $row = ['text' => $text, 'level' => $level];
-  foreach ([1, 2] as $k) {
-    $w = trim((string)($_POST['word' . $k] ?? '')); $m = trim((string)($_POST['meaning' . $k] ?? ''));
+  $row = ['text' => $text, 'level' => $level, 'set_no' => $set];
+  for ($k = 1; $k <= PC_MAX_FOCUS; $k++) {
+    $w = trim((string)($words[$k][0] ?? '')); $m = trim((string)($words[$k][1] ?? ''));
     if ($w === '') { $row['word' . $k] = null; $row['meaning' . $k] = null; continue; }
-    if (!in_sentence($w, $text)) throw new Exception('Hard word "' . $w . '" is not in the sentence. Type it exactly as it appears.');
+    if (!in_sentence($w, $text)) throw new Exception('Focus word "' . $w . '" is not in the sentence. Type it exactly as it appears.');
     if ($m === '') throw new Exception('Add a short meaning for "' . $w . '". Students tap the word to see it.');
     $row['word' . $k] = mb_substr($w, 0, 40); $row['meaning' . $k] = mb_substr($m, 0, 160);
   }
@@ -53,12 +67,56 @@ function make_voice($pdo, $id, $row, $textChanged) {
   }
   try {
     if ($textChanged) $pdo->prepare("UPDATE sentences SET audio=? WHERE id=?")->execute([pc_tts_sentence($id, $row['text']), $id]);
-    foreach ([1, 2] as $k) if (!empty($row['word' . $k])) pc_tts_word($row['word' . $k]);
+    for ($k = 1; $k <= PC_MAX_FOCUS; $k++) if (!empty($row['word' . $k])) pc_tts_word($row['word' . $k]);
     return ' Indian-voice audio is ready.';
   } catch (Exception $e) {
     if ($textChanged) $pdo->prepare("UPDATE sentences SET audio=NULL WHERE id=?")->execute([$id]);
     return ' The voice clip could not be made (' . $e->getMessage() . '), so the app will use the phone\'s voice.';
   }
+}
+
+const VOICE_BATCH = 15;
+function insert_sentence($pdo, $row) {
+  $pos = (int)$pdo->query("SELECT COALESCE(MAX(position),0)+1 FROM sentences WHERE active=1")->fetchColumn();
+  $pdo->prepare("INSERT INTO sentences (position, set_no, text, level, word1, meaning1, word2, meaning2, word3, meaning3, word4, meaning4, word5, meaning5) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      ->execute([$pos, $row['set_no'], $row['text'], $row['level'], $row['word1'], $row['meaning1'], $row['word2'], $row['meaning2'], $row['word3'], $row['meaning3'], $row['word4'], $row['meaning4'], $row['word5'], $row['meaning5']]);
+  return (int)$pdo->lastInsertId();
+}
+/* Rows pasted from the review spreadsheet (tab-separated, with its header row: "Set",
+   "Sentence", "Focus word 1", "Meaning 1" ...) or lines "set | situation | sentence |
+   word=meaning; word=meaning". Returns [rows, errors]; nothing is imported if any line fails. */
+function parse_import($text) {
+  $lines = preg_split('/\r\n|\r|\n/', trim($text)); $rows = []; $errs = []; $map = null;
+  foreach ($lines as $i => $line) {
+    if (trim($line) === '') continue;
+    $no = 'line ' . ($i + 1);
+    try {
+      if (strpos($line, "\t") !== false) {
+        $c = array_map('trim', explode("\t", $line));
+        if ($map === null) {   // the header row
+          $map = [];
+          foreach ($c as $j => $hd) {
+            $hl = strtolower($hd);
+            if ($hl === 'set') $map['set'] = $j; elseif ($hl === 'sentence') $map['text'] = $j;
+            elseif (preg_match('/^focus word (\d)$/', $hl, $m)) $map['w' . $m[1]] = $j; elseif (preg_match('/^meaning (\d)$/', $hl, $m)) $map['m' . $m[1]] = $j;
+          }
+          if (!isset($map['set'], $map['text'])) throw new Exception('copy the header row too (it needs "Set" and "Sentence" columns)');
+          continue;
+        }
+        $set = (int)($c[$map['set']] ?? 0); $t = $c[$map['text']] ?? ''; $words = [];
+        for ($k = 1; $k <= PC_MAX_FOCUS; $k++) $words[$k] = [$c[$map['w' . $k] ?? -1] ?? '', $c[$map['m' . $k] ?? -1] ?? ''];
+      } else {
+        $c = array_map('trim', explode('|', $line));
+        if (count($c) < 4) throw new Exception('expected: set | situation | sentence | word=meaning; word=meaning');
+        $set = (int)$c[0]; $t = $c[2]; $words = []; $k = 0;
+        foreach (array_filter(array_map('trim', explode(';', $c[3]))) as $wm) { $k++; $parts = array_map('trim', explode('=', $wm, 2)); $words[$k] = [$parts[0], $parts[1] ?? '']; }
+        if ($k > PC_MAX_FOCUS) throw new Exception('more than ' . PC_MAX_FOCUS . ' focus words');
+      }
+      if ($set < 1 || $set > MAX_SET) throw new Exception('set number missing or not 1-' . MAX_SET);
+      $rows[] = check_sentence($t, level_for_set($set), $set, $words);
+    } catch (Exception $e) { $errs[] = $no . ': ' . $e->getMessage(); }
+  }
+  return [$rows, $errs];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -67,26 +125,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   try {
     if ($do === 'add') {
       $row = sentence_from_post();
-      $pos = (int)$pdo->query("SELECT COALESCE(MAX(position),0)+1 FROM sentences WHERE active=1")->fetchColumn();
-      $pdo->prepare("INSERT INTO sentences (position, text, level, word1, meaning1, word2, meaning2) VALUES (?,?,?,?,?,?,?)")
-          ->execute([$pos, $row['text'], $row['level'], $row['word1'], $row['meaning1'], $row['word2'], $row['meaning2']]);
-      $id = (int)$pdo->lastInsertId();
+      $id = insert_sentence($pdo, $row);
       pc_flash('Added sentence #' . $id . '.' . make_voice($pdo, $id, $row, true));
     } elseif ($do === 'voice_all') {
       if (!pc_tts_ready()) throw new Exception('Add $AZURE_KEY and $AZURE_REGION to config.php first.');
-      $made = 0; $failed = 0;
+      $made = 0; $failed = 0; $left = 0;
       foreach (pc_sentences($pdo) as $id => $r) {
         if ((int)$r['active'] !== 1) continue;
         $missing = !$r['audio'] || !is_file(__DIR__ . '/' . $r['audio']);
-        foreach ([1, 2] as $k) if ($r['word' . $k] && !pc_word_audio($r['word' . $k])) $missing = true;
+        foreach (pc_focus_words($r) as [$w]) if (!pc_word_audio($w)) $missing = true;
         if (!$missing) continue;
+        if ($made + $failed >= VOICE_BATCH) { $left++; continue; }   // a few at a time, so the page does not time out
         try {
           if (!$r['audio'] || !is_file(__DIR__ . '/' . $r['audio'])) $pdo->prepare("UPDATE sentences SET audio=? WHERE id=?")->execute([pc_tts_sentence($id, $r['text']), $id]);
-          foreach ([1, 2] as $k) if ($r['word' . $k]) pc_tts_word($r['word' . $k]);
+          foreach (pc_focus_words($r) as [$w]) pc_tts_word($w);
           $made++;
         } catch (Exception $e) { $failed++; $lastErr = $e->getMessage(); }
       }
-      pc_flash($made || $failed ? "Voice clips made for $made sentence" . ($made === 1 ? '' : 's') . ($failed ? "; $failed failed (" . $lastErr . ')' : '') . '.' : 'Every sentence already has its voice clips.', $failed ? 'err' : 'ok');
+      pc_flash($made || $failed ? "Voice clips made for $made sentence" . ($made === 1 ? '' : 's') . ($failed ? "; $failed failed (" . $lastErr . ')' : '') . '.' . ($left ? " $left more to go: press the button again." : '') : 'Every sentence already has its voice clips.', $failed ? 'err' : 'ok');
+    } elseif ($do === 'sets_live') {
+      $n = max(1, min(MAX_SET, (int)($_POST['n'] ?? 1)));
+      $st = $pdo->prepare("SELECT COUNT(*) FROM sentences WHERE active=1 AND set_no=?"); $st->execute([$n]);
+      if (!(int)$st->fetchColumn()) throw new Exception('Set ' . $n . ' has no sentences yet.');
+      pc_set_setting($pdo, 'sets_live', (string)$n);
+      pc_flash('Sets 1 to ' . $n . ' are open. Each student moves to the next set after mastering ' . PC_SET_UNLOCK_PCT . '% of the one before.');
+    } elseif ($do === 'import') {
+      [$rows, $errs] = parse_import((string)($_POST['rows'] ?? ''));
+      if (!$rows && !$errs) throw new Exception('Nothing to import. Paste the rows first.');
+      $have = []; foreach (pc_sentences($pdo) as $r) $have[mb_strtolower($r['text'])] = true;
+      $added = 0; $skipped = 0; $sets = [];
+      if (!$errs) {
+        foreach ($rows as $row) {
+          if (isset($have[mb_strtolower($row['text'])])) { $skipped++; continue; }
+          insert_sentence($pdo, $row); $have[mb_strtolower($row['text'])] = true; $added++; $sets[$row['set_no']] = true;
+        }
+        ksort($sets);
+        pc_flash("Imported $added sentence" . ($added === 1 ? '' : 's') . ($sets ? ' into set' . (count($sets) > 1 ? 's ' : ' ') . implode(', ', array_keys($sets)) : '') . ($skipped ? "; $skipped already here, skipped" : '') . '. Students do not see a set until you open it. Next: make the voice clips.');
+      } else {
+        pc_flash('Nothing imported. Fix these lines and paste again: ' . implode(' · ', array_slice($errs, 0, 6)) . (count($errs) > 6 ? ' · and ' . (count($errs) - 6) . ' more' : ''), 'err');
+      }
     } else {
       $id = (int)($_POST['id'] ?? 0);
       $st = $pdo->prepare("SELECT * FROM sentences WHERE id=?"); $st->execute([$id]); $s = $st->fetch();
@@ -94,11 +171,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if ($do === 'edit') {
         $row = sentence_from_post();
         $changed = $row['text'] !== $s['text'];
-        $pdo->prepare("UPDATE sentences SET text=?, level=?, word1=?, meaning1=?, word2=?, meaning2=?, updated_at=NOW() WHERE id=?")
-            ->execute([$row['text'], $row['level'], $row['word1'], $row['meaning1'], $row['word2'], $row['meaning2'], $id]);
+        $pdo->prepare("UPDATE sentences SET text=?, level=?, set_no=?, word1=?, meaning1=?, word2=?, meaning2=?, word3=?, meaning3=?, word4=?, meaning4=?, word5=?, meaning5=?, updated_at=NOW() WHERE id=?")
+            ->execute([$row['text'], $row['level'], $row['set_no'], $row['word1'], $row['meaning1'], $row['word2'], $row['meaning2'], $row['word3'], $row['meaning3'], $row['word4'], $row['meaning4'], $row['word5'], $row['meaning5'], $id]);
         pc_flash('Saved sentence #' . $id . '.' . make_voice($pdo, $id, $row, $changed));
       } elseif ($do === 'voice') {
-        $r = ['text' => $s['text'], 'word1' => $s['word1'], 'word2' => $s['word2']];
+        $r = ['text' => $s['text']]; for ($k = 1; $k <= PC_MAX_FOCUS; $k++) $r['word' . $k] = $s['word' . $k] ?? null;
         pc_flash('Sentence #' . $id . ':' . make_voice($pdo, $id, $r, true), pc_tts_ready() ? 'ok' : 'err');
       } elseif ($do === 'up' || $do === 'down') {
         renumber_sentences($pdo);
@@ -134,6 +211,10 @@ $editId = (int)($_GET['edit'] ?? 0);
 $tts = pc_tts_ready();
 $missingVoice = 0;
 foreach ($active as $r) if (!$r['audio'] || !is_file(__DIR__ . '/' . $r['audio'])) $missingVoice++;
+$live = pc_sets_live($pdo);
+$setInfo = [];
+foreach ($active as $r) { $n = (int)$r['set_no']; if (!isset($setInfo[$n])) $setInfo[$n] = ['n' => 0, 'novoice' => 0]; $setInfo[$n]['n']++; if (!$r['audio'] || !is_file(__DIR__ . '/' . $r['audio'])) $setInfo[$n]['novoice']++; }
+ksort($setInfo);
 
 function sentence_form($r, $do, $id = 0) {
   $v = function ($k) use ($r) { return h($r[$k] ?? ''); };
@@ -142,18 +223,17 @@ function sentence_form($r, $do, $id = 0) {
     <?= pc_csrf_field() ?><input type="hidden" name="do" value="<?= $do ?>"><?php if ($id): ?><input type="hidden" name="id" value="<?= (int)$id ?>"><?php endif; ?>
     <div class="row">
       <div class="f" style="flex-basis:420px"><label class="fl">Sentence</label><input type="text" name="text" required maxlength="300" value="<?= $v('text') ?>" placeholder="e.g. Please share the agenda before the meeting."></div>
+      <div class="f s" style="flex-basis:90px"><label class="fl">Set</label><input type="number" name="set_no" min="1" max="<?= MAX_SET ?>" value="<?= (int)($r['set_no'] ?? 1) ?>"></div>
       <div class="f s"><label class="fl">Level</label><select name="level"><?php foreach (LEVELS as $l): ?><option<?= ($r['level'] ?? 'Easy') === $l ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></div>
     </div>
+    <?php for ($k = 1; $k <= PC_MAX_FOCUS; $k++): ?>
     <div class="row">
-      <div class="f s" style="flex-basis:150px"><label class="fl">Hard word 1</label><input type="text" name="word1" maxlength="40" value="<?= $v('word1') ?>" placeholder="e.g. agenda"></div>
-      <div class="f"><label class="fl">Meaning 1</label><input type="text" name="meaning1" maxlength="160" value="<?= $v('meaning1') ?>" placeholder="e.g. a list of things to discuss"></div>
+      <div class="f s" style="flex-basis:150px"><label class="fl">Focus word <?= $k ?></label><input type="text" name="word<?= $k ?>" maxlength="40" value="<?= $v('word' . $k) ?>"<?= $k === 1 ? ' placeholder="e.g. agenda"' : '' ?>></div>
+      <div class="f"><label class="fl">Meaning <?= $k ?></label><input type="text" name="meaning<?= $k ?>" maxlength="160" value="<?= $v('meaning' . $k) ?>"<?= $k === 1 ? ' placeholder="e.g. a list of things to discuss"' : '' ?>></div>
     </div>
-    <div class="row">
-      <div class="f s" style="flex-basis:150px"><label class="fl">Hard word 2</label><input type="text" name="word2" maxlength="40" value="<?= $v('word2') ?>"></div>
-      <div class="f"><label class="fl">Meaning 2</label><input type="text" name="meaning2" maxlength="160" value="<?= $v('meaning2') ?>"></div>
-    </div>
+    <?php endfor; ?>
     <div class="row" style="justify-content:space-between;align-items:center">
-      <span class="hint">Hard words must appear in the sentence; students tap them for the meaning and sound.</span>
+      <span class="hint">Focus words must appear in the sentence; students tap them for the meaning and sound. Up to <?= PC_MAX_FOCUS ?>.</span>
       <div><button class="btn primary" type="submit"><?= $do === 'add' ? 'Add sentence' : 'Save' ?></button><?php if ($do === 'edit'): ?> <a class="btn" href="admin_sentences.php#s<?= (int)$id ?>">Cancel</a><?php endif; ?></div>
     </div>
   </form>
@@ -186,6 +266,19 @@ pc_page_start('Sentences', 'sentences', $me);
     </div>
   </div>
 
+  <div class="card" id="sets">
+    <div class="section-t">Sentence sets · <?= PC_SET_UNLOCK_PCT ?>% of a set mastered opens the next one for that student</div>
+    <table class="list"><thead><tr><th>Set</th><th class="num">Sentences</th><th>Students</th><th></th></tr></thead><tbody>
+      <?php foreach ($setInfo as $n => $si): ?>
+        <tr><td><b>Set <?= $n ?></b> <span class="hint"><?= h(level_for_set($n)) ?></span></td><td class="num"><?= $si['n'] ?></td>
+          <td><?= $n <= $live ? '<span class="pill on">open</span>' : '<span class="pill">not open yet</span>' ?><?= $si['novoice'] ? ' <span class="pill brand">' . $si['novoice'] . ' without voice clip</span>' : '' ?></td>
+          <td class="act"><?php if ($n === $live + 1 && $n > 1): ?><form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Open Set ' . $n . ' to students? Each student sees it after mastering ' . PC_SET_UNLOCK_PCT . '% of Set ' . ($n - 1) . '. Check its sentences and voice clips first.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="do" value="sets_live"><input type="hidden" name="n" value="<?= $n ?>"><button class="btn sm primary" type="submit">Open Set <?= $n ?></button></form>
+          <?php elseif ($n === $live && $n > 1): ?><form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Close Set ' . $n . '? Students who reached it go back to Set ' . ($n - 1) . ' until it is opened again. Their scores stay.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="do" value="sets_live"><input type="hidden" name="n" value="<?= $n - 1 ?>"><button class="btn sm" type="submit">Close Set <?= $n ?></button></form><?php endif; ?></td></tr>
+      <?php endforeach; ?>
+    </tbody></table>
+    <p class="hint" style="margin-top:8px">Open sets one at a time, after the trainer and you have checked them. Students see only Set 1 and the sets they have unlocked; mastered means passed on the AI check on two different days (new rules).</p>
+  </div>
+
   <div class="card">
     <table class="list cards">
       <thead><tr><th>Sentence</th><th class="hideS">Voice</th><th class="hideS">Readings</th><th></th></tr></thead>
@@ -196,9 +289,9 @@ pc_page_start('Sentences', 'sentences', $me);
         <?php else: $st = $stats[$id] ?? null; $hasVoice = $r['audio'] && is_file(__DIR__ . '/' . $r['audio']); ?>
         <tr id="s<?= $id ?>">
           <td>
-            <div class="snum"><?= $i ?>. &nbsp;#<?= $id ?> &nbsp;<span class="lvl <?= h($r['level']) ?>"><?= h($r['level']) ?></span></div>
+            <div class="snum"><?= $i ?>. &nbsp;#<?= $id ?> &nbsp;<span class="pill">Set <?= (int)$r['set_no'] ?></span> <span class="lvl <?= h($r['level']) ?>"><?= h($r['level']) ?></span></div>
             <div class="stext"><?= h($r['text']) ?></div>
-            <div class="swords"><?php foreach ([1, 2] as $k) if ($r['word' . $k]) echo '<b>' . h($r['word' . $k]) . '</b> – ' . h($r['meaning' . $k]) . ($k === 1 && $r['word2'] ? ' &nbsp;·&nbsp; ' : ''); ?></div>
+            <div class="swords"><?= implode(' &nbsp;·&nbsp; ', array_map(function ($wm) { return '<b>' . h($wm[0]) . '</b> – ' . h($wm[1]); }, pc_focus_words($r))) ?></div>
           </td>
           <td class="hideS"><?= $hasVoice ? '<audio class="mini" controls preload="none" src="' . h($r['audio']) . '"></audio>' : '<span class="pill">phone voice</span>' ?></td>
           <td class="hideS num"><?= $st ? (int)$st['n'] . ' · avg ' . h($st['avg']) : '<span class="hint">none yet</span>' ?></td>
@@ -217,9 +310,19 @@ pc_page_start('Sentences', 'sentences', $me);
     </table>
   </div>
 
+  <div class="card" id="import">
+    <div class="section-t">Import a set</div>
+    <form method="post" class="stack" style="gap:10px"><?= pc_csrf_field() ?><input type="hidden" name="do" value="import">
+      <label class="fl" for="imp_rows">Paste the rows from the review spreadsheet <b>with its header row</b> (select the cells in Excel or Google Sheets and copy), or one line per sentence: <code>set | situation | sentence | word=meaning; word=meaning</code></label>
+      <textarea id="imp_rows" name="rows" rows="8" style="width:100%;font-family:var(--mono);font-size:12.5px"></textarea>
+      <div class="row" style="justify-content:space-between;align-items:center"><span class="hint">Every line is checked first (focus words must be in the sentence, each with a meaning); if any line has a problem, nothing is imported. Sentences already here are skipped. Imported sets stay closed until you open them.</span>
+        <button class="btn primary" type="submit">Import</button></div>
+    </form>
+  </div>
+
   <div class="card" id="add">
     <div class="section-t">Add a sentence</div>
-    <?= sentence_form(['level' => 'Easy'], 'add') ?>
+    <?= sentence_form(['level' => 'Easy', 'set_no' => max(array_keys($setInfo) ?: [1])], 'add') ?>
   </div>
 
   <?php if ($retired): ?>

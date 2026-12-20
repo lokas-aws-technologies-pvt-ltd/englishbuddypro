@@ -506,3 +506,34 @@ weeks are compared, or 2 and 2 when there are 4 or 5). Ties: more practice days.
 
 **If the ceremony is on 15 May itself**, set the end earlier on that page (for example
 Fri 14 May, 11:59 pm), so the board is final before the ceremony.
+
+## Sentence bank (Part 3 of the rewards revamp)
+No new files. On first load the `sentences` table gets a set number and focus words 3-5
+(added automatically). Every existing sentence is Set 1. **Nothing changes for students
+until a new set is imported and opened.**
+
+**Sentences tab**
+- **Sentence sets** table: how many sentences each set has, whether it is open, and how
+  many still lack a voice clip. **Open Set N** opens the next set; **Close Set N** closes
+  the last one (scores stay).
+- **Import a set**: paste the rows from the review spreadsheet *with its header row*
+  (select the cells in Excel or Google Sheets and copy), or lines
+  `set | situation | sentence | word=meaning; word=meaning`
+  (`docs/sentences/sets-2-to-5-draft.txt` is in this format). Every line is checked
+  first; if any line fails, nothing is imported. Duplicates are skipped. Level is set from
+  the set (1-3 Easy, 4-6 Medium, 7+ Hard).
+- Each sentence has a **Set** field and up to **5 focus words**.
+- **Make missing voice clips** now does 15 sentences per click (press again until done).
+
+**How students see sets:** Set 1, plus each open set they have unlocked by mastering
+**80%** (20 of 25) of the set before. Mastered = passed on the AI check on two different
+days (new rules, since 21 Dec), so every student starts again from Set 1. The app shows
+"Set 1: 12 of 25 mastered" and "8 more to open Set 2", and a message when a new set opens.
+
+**Phone score:** one short breath (up to 1.2 s) at each comma, semicolon or colon is no
+longer counted as a pause, so longer sentences are not marked down for natural breathing.
+(Affects Set 1 sentence 21, which has a comma.)
+
+**To add Sets 2-5 after approval:** import the approved rows, press Make missing voice
+clips until every set shows no missing clips, read a few in the app, then press
+**Open Set 2** (and later Open Set 3, ...).

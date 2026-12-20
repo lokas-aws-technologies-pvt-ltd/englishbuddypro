@@ -539,6 +539,7 @@ function pc_status_v2($pdo, $sid, $name, $rows, $today) {
     'hint'=>$hint,
     'progress'=>$prog,
     'stars'=>pc_student_stars($pdo, $sid, $c, $today),
+    'sets'=>pc_student_sets($pdo, $c),
     'pron_mastered'=>array_map('intval', array_keys($c['mastered'])),
     'unlocks'=>['themes'=>[], 'badges'=>[], 'title'=>null, 'stars'=>0],
   ];
@@ -753,6 +754,28 @@ function pc_draw_breakthrough($pdo, $class, $w) {
   $pdo->prepare("INSERT IGNORE INTO stars (student_id, class_code, week_start, kind) VALUES (?,?,?,'B')")->execute([$win, $class, $w]);
   return $win;
 }
+/* The sentence sets a student can see: set 1, and each next live set once she has
+   mastered PC_SET_UNLOCK_PCT % of the one before (mastered under the new rules). */
+function pc_student_sets($pdo, $c) {
+  $live = pc_sets_live($pdo);
+  $per = [];
+  foreach (pc_sentences($pdo) as $id => $r) {
+    if ((int)$r['active'] !== 1) continue;
+    $n = (int)($r['set_no'] ?? 1); if ($n > $live) continue;
+    if (!isset($per[$n])) $per[$n] = ['set' => $n, 'total' => 0, 'mastered' => 0];
+    $per[$n]['total']++;
+    if (isset($c['mastered'][$id])) $per[$n]['mastered']++;
+  }
+  ksort($per);
+  $open = 1;
+  foreach ($per as $n => &$s) {
+    $s['need'] = (int)ceil($s['total'] * PC_SET_UNLOCK_PCT / 100);
+    if ($n === $open && $s['mastered'] >= $s['need'] && isset($per[$n + 1])) $open = $n + 1;
+  }
+  unset($s);
+  return ['open' => $open, 'live' => $live, 'pct' => PC_SET_UNLOCK_PCT, 'sets' => array_values($per)];
+}
+
 /* One student's stars for the app and the student page. */
 function pc_student_stars($pdo, $sid, $c, $today) {
   $start = pc_stars_start($pdo);

@@ -233,6 +233,15 @@ function pc_ensure_schema($pdo){
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_student (student_id, created_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  // sentence bank: a set number per sentence and up to 5 focus words, added once
+  if (pc_setting($pdo, 'schema_sentence_sets') !== '1') {
+    $have = $pdo->query("SHOW COLUMNS FROM sentences LIKE 'set_no'")->fetch();
+    if (!$have) $pdo->exec("ALTER TABLE sentences ADD COLUMN set_no TINYINT NOT NULL DEFAULT 1 AFTER position,
+      ADD COLUMN word3 VARCHAR(40) NULL AFTER meaning2, ADD COLUMN meaning3 VARCHAR(160) NULL AFTER word3,
+      ADD COLUMN word4 VARCHAR(40) NULL AFTER meaning3, ADD COLUMN meaning4 VARCHAR(160) NULL AFTER word4,
+      ADD COLUMN word5 VARCHAR(40) NULL AFTER meaning4, ADD COLUMN meaning5 VARCHAR(160) NULL AFTER word5");
+    pc_set_setting($pdo, 'schema_sentence_sets', '1');
+  }
   // AI log: the provider's HTTP code and how long the call took (Developer tab), added once
   if (pc_setting($pdo, 'schema_ai_calls2') !== '1') {
     $have = $pdo->query("SHOW COLUMNS FROM ai_calls LIKE 'http_status'")->fetch();
@@ -418,6 +427,17 @@ function pc_sentences($pdo) {
 }
 function pc_active_sentence_ids($pdo) {
   return array_keys(array_filter(pc_sentences($pdo), function ($r) { return (int)$r['active'] === 1; }));
+}
+/* Sentence bank: sets 1..sets_live are open to students (setting, set on the Sentences
+   tab); a student sees set N+1 once she has mastered PC_SET_UNLOCK_PCT % of set N. */
+const PC_SET_UNLOCK_PCT = 80;
+const PC_MAX_FOCUS = 5;
+function pc_sets_live($pdo) { return max(1, (int)pc_setting($pdo, 'sets_live', '1')); }
+/* Focus words of a sentence row: [[word, meaning], ...]. */
+function pc_focus_words($r) {
+  $out = [];
+  for ($k = 1; $k <= PC_MAX_FOCUS; $k++) if (isset($r['word' . $k]) && trim((string)$r['word' . $k]) !== '') $out[] = [$r['word' . $k], (string)($r['meaning' . $k] ?? '')];
+  return $out;
 }
 function pc_word_slug($w) { return preg_replace('/[^a-z0-9]+/', '', strtolower((string)$w)); }
 /* A hard word's Indian-voice clip, if one exists (original set or generated in the backend). */

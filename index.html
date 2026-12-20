@@ -896,7 +896,7 @@
   // This built-in list is the fallback (offline). The live list comes from library.php, managed
   // in the backend. Every sentence has a permanent number (id); scores and mastery refer to it.
   LIBRARY.forEach((p,i)=>{
-    p.id=i+1; p.audio="audio/phrases/p"+String(i+1).padStart(2,"0")+".mp3";
+    p.id=i+1; p.set=1; p.audio="audio/phrases/p"+String(i+1).padStart(2,"0")+".mp3";
     p.words.forEach(w=>{ w.audio="audio/words/"+w.w.toLowerCase().replace(/[^a-z0-9]+/g,"")+".mp3"; });
   });
   const idxOf=id=>LIBRARY.findIndex(p=>p.id===id);
@@ -977,6 +977,27 @@
     return (from+1)%LIBRARY.length;   // everything mastered: keep reviewing in order
   }
 
+  /* Sentence bank: library.php sends every open set; this student sees Set 1 and the sets
+     she has unlocked (rewards.php: sets.open, after mastering 80% of the set before). */
+  let ALL_SENTENCES=null;
+  const openSet=()=> (rw && rw.sets && rw.sets.open) ? rw.sets.open : 1;
+  function fillLibrary(){
+    if(!ALL_SENTENCES) return false;
+    const want=ALL_SENTENCES.filter(x=>x.set<=openSet());
+    if(want.length===LIBRARY.length && want.every((x,i)=>LIBRARY[i].id===x.id)) return false;
+    LIBRARY.length=0; want.forEach(x=>LIBRARY.push(x));
+    return true;
+  }
+  // after new rewards data: show a newly unlocked set (never interrupts a recording or a result)
+  function applySets(){
+    const before=LIBRARY.length;
+    if(!fillLibrary()) return;
+    let j=idxOf(state.sid);
+    if(takeBlob || capturing || !$("#result").hidden){ if(j>=0) state.idx=j; $("#phraseIdx").textContent=(state.idx+1)+" / "+LIBRARY.length; }
+    else showPhrase(j>=0 ? j : 0);
+    if(LIBRARY.length>before && before>0) toast("\uD83C\uDF89 Set "+openSet()+" is open: new sentences to practise!");
+  }
+
   /* Live sentence list from the backend. Keeps the student on the same sentence and never
      interrupts a recording or a result; if the server can't be reached the built-in list stays. */
   async function loadLibrary(wantSid){
@@ -986,8 +1007,8 @@
       state.engine=d.ai_engine; refreshMode();
     }
     if(!d || !d.ok || !Array.isArray(d.sentences) || !d.sentences.length) return;
-    LIBRARY.length=0;
-    d.sentences.forEach(x=>LIBRARY.push({ id:x.id, t:x.t, lvl:x.lvl, audio:x.audio||null, words:Array.isArray(x.words)?x.words:[] }));
+    ALL_SENTENCES=d.sentences.map(x=>({ id:x.id, set:x.set||1, t:x.t, lvl:x.lvl, audio:x.audio||null, words:Array.isArray(x.words)?x.words:[] }));
+    fillLibrary();
     let j=idxOf(wantSid); if(j<0) j=idxOf(state.sid);
     if(takeBlob || capturing || !$("#result").hidden){       // busy: keep the current sentence on screen
       if(j>=0) state.idx=j; else state.idx=Math.min(state.idx, LIBRARY.length-1);
@@ -1446,7 +1467,12 @@
 
     // --- pause score: each long pause costs ~1 (more when longer); slow start & fillers add ---
     let pausePenalty=0;
-    for(const p of pauses) pausePenalty += 1 + Math.min(3,(p.gapMs-PAUSE_MS)/500);
+    // a short breath at a comma is natural: one pause of up to 1.2 s per comma, semicolon or colon is free
+    let freeBreaths=(reference.match(/[,;:]/g)||[]).length;
+    for(const p of pauses.slice().sort((a,b)=>a.gapMs-b.gapMs)){
+      if(freeBreaths>0 && p.gapMs<=1200){ freeBreaths--; continue; }
+      pausePenalty += 1 + Math.min(3,(p.gapMs-PAUSE_MS)/500);
+    }
     if(leadMs>LEAD_OK_MS) pausePenalty += Math.min(2,(leadMs-LEAD_OK_MS)/1000);
     pausePenalty += fillerWords.length*1.5;
     const pauseScore=clamp10(10-pausePenalty);
@@ -1828,6 +1854,7 @@
     try{ rw=await rewardsCall({action:"status"}); }
     catch(e){ rw=null; $("#rewardsCard").hidden=true; renderStudentProgress(); return; }   // no backend / DB: hide, show session card
     if(afterAttempt) pgSel=6;                  // jump the 7-day chart back to today
+    applySets();                               // unlocked a new set?
     renderRewards(); renderStudentProgress(); syncAccentOptions();
     if(lbOpen && afterAttempt) loadLeaderboard();   // new points: move up the board
     if(isMastered(state.idx)){
@@ -1885,7 +1912,11 @@
     $("#rwGiftsLab").textContent="Your points"; $("#rwPoints").textContent=rw.points.toLocaleString();
     $("#rwShelf").innerHTML="";
     const s=rw.stats||{}, sh=$("#rwShelf");
-    [(s.passed||0)+" passed", (s.mastered||0)+" mastered"].forEach(x=>{ const c=document.createElement("span"); c.className="rw-chip"; c.textContent=x; sh.appendChild(c); });
+    const chips=[(s.passed||0)+" passed", (s.mastered||0)+" mastered"];
+    const SB=rw.sets; if(SB && Array.isArray(SB.sets)){ const cur=SB.sets.find(x=>x.set===SB.open);
+      if(cur){ chips.unshift("Set "+cur.set+": "+cur.mastered+" of "+cur.total+" mastered");
+        if(SB.sets.some(x=>x.set===cur.set+1) && cur.mastered<cur.need) chips.push((cur.need-cur.mastered)+" more to open Set "+(cur.set+1)); } }
+    chips.forEach(x=>{ const c=document.createElement("span"); c.className="rw-chip"; c.textContent=x; sh.appendChild(c); });
     const pv=$("#btnPreviewCard"); if(pv){ pv.hidden=true; if(pv.nextElementSibling) pv.nextElementSibling.hidden=true; }
     renderStars();
     renderHint();

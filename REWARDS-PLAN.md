@@ -192,6 +192,11 @@ and the stars line in the app. See `DEPLOY.md`, "Stars and weekly awards".
 saved for good at the end (default Sat 15 May 2027, 11:59 pm). Most improved compares the
 first 3 and last 3 active weeks (2 and 2 when a student has 4-5); a student needs 4 or
 more active weeks to qualify. See `DEPLOY.md`, "Final prizes on 15 May".
+**Part 3 (sentence bank)** built and tested locally on 20 Dec 2026: set numbers, up to 5
+focus words, per-student unlock at 80% mastered, Open/Close set on the Sentences tab,
+bulk import (spreadsheet paste or text lines), batched voice clips, set progress in the
+app, and a free breath at commas in the phone score. Sets 2-5 are not imported; they wait
+for the trainer's review and the owner's approval. See `DEPLOY.md`, "Sentence bank".
 
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
    messages; failed checks not counted.
