@@ -177,13 +177,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } elseif ($do === 'voice') {
         $r = ['text' => $s['text']]; for ($k = 1; $k <= PC_MAX_FOCUS; $k++) $r['word' . $k] = $s['word' . $k] ?? null;
         pc_flash('Sentence #' . $id . ':' . make_voice($pdo, $id, $r, true), pc_tts_ready() ? 'ok' : 'err');
-      } elseif ($do === 'up' || $do === 'down') {
+      } elseif ($do === 'up' || $do === 'down') {   // moves within its own set only
         renumber_sentences($pdo);
         $p = (int)$pdo->query("SELECT position FROM sentences WHERE id=" . $id)->fetchColumn();
-        $q = $pdo->prepare("SELECT id FROM sentences WHERE active=1 AND position=?"); $q->execute([$do === 'up' ? $p - 1 : $p + 1]);
-        if ($other = $q->fetchColumn()) {
-          $pdo->prepare("UPDATE sentences SET position=? WHERE id=?")->execute([$do === 'up' ? $p - 1 : $p + 1, $id]);
-          $pdo->prepare("UPDATE sentences SET position=? WHERE id=?")->execute([$p, $other]);
+        $q = $pdo->prepare("SELECT id, position FROM sentences WHERE active=1 AND set_no=? AND position " . ($do === 'up' ? '< ? ORDER BY position DESC' : '> ? ORDER BY position') . " LIMIT 1");
+        $q->execute([(int)$s['set_no'], $p]);
+        if ($other = $q->fetch()) {
+          $pdo->prepare("UPDATE sentences SET position=? WHERE id=?")->execute([(int)$other['position'], $id]);
+          $pdo->prepare("UPDATE sentences SET position=? WHERE id=?")->execute([$p, (int)$other['id']]);
         }
       } elseif ($do === 'retire') {
         if ((int)$pdo->query("SELECT COUNT(*) FROM sentences WHERE active=1")->fetchColumn() <= 1) throw new Exception('Keep at least one sentence.');
@@ -215,6 +216,9 @@ $live = pc_sets_live($pdo);
 $setInfo = [];
 foreach ($active as $r) { $n = (int)$r['set_no']; if (!isset($setInfo[$n])) $setInfo[$n] = ['n' => 0, 'novoice' => 0]; $setInfo[$n]['n']++; if (!$r['audio'] || !is_file(__DIR__ . '/' . $r['audio'])) $setInfo[$n]['novoice']++; }
 ksort($setInfo);
+$bySet = [];
+foreach ($active as $id => $r) $bySet[(int)$r['set_no']][$id] = $r;   // keeps the student order inside each set
+ksort($bySet);
 
 function sentence_form($r, $do, $id = 0) {
   $v = function ($k) use ($r) { return h($r[$k] ?? ''); };
@@ -250,6 +254,14 @@ pc_page_start('Sentences', 'sentences', $me);
   .lvl.Easy{ color:var(--good); } .lvl.Medium{ color:var(--warn); } .lvl.Hard{ color:var(--crit); }
   .snum{ font-family:var(--mono); font-size:12px; color:var(--dim); white-space:nowrap; }
   audio.mini{ height:30px; width:150px; vertical-align:middle; }
+  details.setgrp{ border-top:1px solid var(--line); }
+  details.setgrp:first-of-type{ margin-top:12px; }
+  details.setgrp > summary{ cursor:pointer; padding:12px 4px; font-size:15px; list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+  details.setgrp > summary::-webkit-details-marker{ display:none; }
+  details.setgrp > summary::before{ content:'\25B8'; color:var(--accent); width:12px; }
+  details.setgrp[open] > summary::before{ content:'\25BE'; }
+  details.setgrp > table{ margin-bottom:12px; }
+  #list [hidden]{ display:none !important; }
   @media (max-width:640px){ .stext{ font-size:15px; } }
 </style>
 <div class="stack">
@@ -257,7 +269,7 @@ pc_page_start('Sentences', 'sentences', $me);
     <div class="row" style="align-items:center;justify-content:space-between">
       <div style="flex:1 1 320px">
         <b><?= count($active) ?> sentences</b> in the app<?= $retired ? ' · ' . count($retired) . ' retired' : '' ?>
-        <div class="hint">Students see them in this order. Each keeps its number (#) for good, so past scores stay correct.
+        <div class="hint">Students see them in this order, set by set. Each keeps its number (#) for good, so past scores stay correct.
           <?= $tts ? 'Voice clips are made automatically when you save.' : 'No Azure key in config.php: new or edited sentences use the phone\'s voice.' ?></div>
       </div>
       <?php if ($tts && $missingVoice): ?>
@@ -279,17 +291,30 @@ pc_page_start('Sentences', 'sentences', $me);
     <p class="hint" style="margin-top:8px">Open sets one at a time, after the trainer and you have checked them. Students see only Set 1 and the sets they have unlocked; mastered means passed on the AI check on two different days (new rules).</p>
   </div>
 
-  <div class="card">
+  <div class="card" id="list">
+    <div class="row" style="align-items:center;gap:8px">
+      <div class="f" style="flex:1 1 260px"><input type="search" id="sq" placeholder="Search a sentence, focus word, meaning or #number" autocomplete="off" aria-label="Search sentences"></div>
+      <button class="btn sm" type="button" id="openAll">Open all</button>
+      <button class="btn sm" type="button" id="closeAll">Close all</button>
+    </div>
+    <div class="hint" id="sqNote" style="margin-top:6px">Click a set to see its sentences. The arrows move a sentence within its set.</div>
+    <?php foreach ($bySet as $sn => $rows): $si = $setInfo[$sn]; $cnt = count($rows); $k = 0; ?>
+    <details class="setgrp" data-set="<?= $sn ?>"<?= isset($rows[$editId]) ? ' open' : '' ?>>
+      <summary><b>Set <?= $sn ?></b> <span class="hint"><?= h(level_for_set($sn)) ?></span> · <?= $cnt ?> sentence<?= $cnt === 1 ? '' : 's' ?>
+        <?= $sn <= $live ? '<span class="pill on">open</span>' : '<span class="pill">not open yet</span>' ?>
+        <?= $si['novoice'] ? '<span class="pill brand">' . $si['novoice'] . ' without voice clip</span>' : ($tts ? '<span class="pill">voice clips ready</span>' : '') ?>
+        <span class="pill brand found" hidden></span></summary>
     <table class="list cards">
       <thead><tr><th>Sentence</th><th class="hideS">Voice</th><th class="hideS">Readings</th><th></th></tr></thead>
       <tbody>
-      <?php $i = 0; $n = count($active); foreach ($active as $id => $r): $i++; ?>
+      <?php foreach ($rows as $id => $r): $k++;
+        $q = mb_strtolower($r['text'] . ' #' . $id . ' ' . implode(' ', array_map(function ($wm) { return $wm[0] . ' ' . $wm[1]; }, pc_focus_words($r)))); ?>
         <?php if ($editId === $id): ?>
-        <tr id="s<?= $id ?>"><td colspan="4"><div class="snum" style="margin-bottom:6px">Editing #<?= $id ?> · changing the words a lot? Retire it and add a new one instead, so old scores stay meaningful.</div><?= sentence_form($r, 'edit', $id) ?></td></tr>
+        <tr id="s<?= $id ?>" data-q="<?= h($q) ?>"><td colspan="4"><div class="snum" style="margin-bottom:6px">Editing #<?= $id ?> · changing the words a lot? Retire it and add a new one instead, so old scores stay meaningful.</div><?= sentence_form($r, 'edit', $id) ?></td></tr>
         <?php else: $st = $stats[$id] ?? null; $hasVoice = $r['audio'] && is_file(__DIR__ . '/' . $r['audio']); ?>
-        <tr id="s<?= $id ?>">
+        <tr id="s<?= $id ?>" data-q="<?= h($q) ?>">
           <td>
-            <div class="snum"><?= $i ?>. &nbsp;#<?= $id ?> &nbsp;<span class="pill">Set <?= (int)$r['set_no'] ?></span> <span class="lvl <?= h($r['level']) ?>"><?= h($r['level']) ?></span></div>
+            <div class="snum"><?= $k ?>. &nbsp;#<?= $id ?> &nbsp;<span class="pill">Set <?= (int)$r['set_no'] ?></span> <span class="lvl <?= h($r['level']) ?>"><?= h($r['level']) ?></span></div>
             <div class="stext"><?= h($r['text']) ?></div>
             <div class="swords"><?= implode(' &nbsp;·&nbsp; ', array_map(function ($wm) { return '<b>' . h($wm[0]) . '</b> – ' . h($wm[1]); }, pc_focus_words($r))) ?></div>
           </td>
@@ -297,8 +322,8 @@ pc_page_start('Sentences', 'sentences', $me);
           <td class="hideS num"><?= $st ? (int)$st['n'] . ' · avg ' . h($st['avg']) : '<span class="hint">none yet</span>' ?></td>
           <td class="act">
             <a class="btn sm" href="admin_sentences.php?edit=<?= $id ?>#s<?= $id ?>">Edit</a>
-            <?php foreach (['up' => '↑', 'down' => '↓'] as $dir => $arrow): if (($dir === 'up' && $i === 1) || ($dir === 'down' && $i === $n)) continue; ?>
-            <form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="do" value="<?= $dir ?>"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn sm" type="submit" title="Move <?= $dir ?>"><?= $arrow ?></button></form>
+            <?php foreach (['up' => '↑', 'down' => '↓'] as $dir => $arrow): if (($dir === 'up' && $k === 1) || ($dir === 'down' && $k === $cnt)) continue; ?>
+            <form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="do" value="<?= $dir ?>"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn sm" type="submit" title="Move <?= $dir ?> within Set <?= $sn ?>"><?= $arrow ?></button></form>
             <?php endforeach; ?>
             <?php if ($tts): ?><form method="post" class="inline"><?= pc_csrf_field() ?><input type="hidden" name="do" value="voice"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn sm" type="submit" title="Make the voice clip again">New voice</button></form><?php endif; ?>
             <form method="post" class="inline" onsubmit="return confirm(<?= h(json_encode('Retire sentence #' . $id . '? Students stop seeing it; their past scores stay.')) ?>)"><?= pc_csrf_field() ?><input type="hidden" name="do" value="retire"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn sm danger" type="submit">Retire</button></form>
@@ -308,7 +333,41 @@ pc_page_start('Sentences', 'sentences', $me);
       <?php endforeach; ?>
       </tbody>
     </table>
+    </details>
+    <?php endforeach; ?>
+    <p class="hint" id="sqNone" hidden style="margin-top:10px">No sentence matches that search.</p>
   </div>
+<script>
+(function () {
+  var groups = [].slice.call(document.querySelectorAll('details.setgrp')), box = document.getElementById('sq'),
+      note = document.getElementById('sqNote'), none = document.getElementById('sqNone'), noteText = note.textContent, keep = {};
+  function openFromHash() {            // after Edit, Save or an arrow, open the set holding that sentence
+    var m = /^#s(\d+)$/.exec(location.hash); if (!m) return;
+    var row = document.getElementById('s' + m[1]); if (!row) return;
+    var g = row.closest('details'); if (g) { g.open = true; row.scrollIntoView({ block: 'center' }); }
+  }
+  function search() {
+    var q = box.value.trim().toLowerCase(), total = 0;
+    groups.forEach(function (g) {
+      var n = 0, badge = g.querySelector('.found');
+      [].forEach.call(g.querySelectorAll('tbody tr'), function (tr) {
+        var hit = !q || tr.getAttribute('data-q').indexOf(q) !== -1; tr.hidden = !hit; if (hit) n++;
+      });
+      if (q) { if (!(g.dataset.set in keep)) keep[g.dataset.set] = g.open; g.hidden = !n; g.open = n > 0; badge.hidden = !n; badge.textContent = n + ' found'; }
+      else { g.hidden = false; badge.hidden = true; if (g.dataset.set in keep) g.open = keep[g.dataset.set]; }
+      total += n;
+    });
+    if (!q) keep = {};
+    note.textContent = q ? total + ' sentence' + (total === 1 ? '' : 's') + ' found' : noteText;
+    none.hidden = !(q && !total);
+  }
+  box.addEventListener('input', search);
+  box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { box.value = ''; search(); } });
+  document.getElementById('openAll').onclick = function () { groups.forEach(function (g) { if (!g.hidden) g.open = true; }); };
+  document.getElementById('closeAll').onclick = function () { groups.forEach(function (g) { g.open = false; }); };
+  window.addEventListener('hashchange', openFromHash); openFromHash();
+})();
+</script>
 
   <div class="card" id="import">
     <div class="section-t">Import a set</div>
