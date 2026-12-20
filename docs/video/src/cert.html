@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>English Buddy – Effort Certificate, star path (sample)</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Georgia, "Times New Roman", serif; color: #2b2622; background: #e9e6e1; }
+  .page { width: 210mm; height: 297mm; margin: 0 auto; background: #fffdf8; position: relative; overflow: hidden; padding: 11mm 12mm 11mm; }
+  .page::before { content: ""; position: absolute; inset: 5mm; border: 1.2mm solid #ff9035; border-radius: 3mm; }
+  .page::after  { content: ""; position: absolute; inset: 7.2mm; border: 0.3mm solid #b4500a; border-radius: 2mm; }
+  .inner { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 3mm; }
+  .brand img { width: 12mm; height: 12mm; border-radius: 2mm; }
+  .brand .t1 { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 13pt; }
+  .brand .t2 { font-family: "Segoe UI", Arial, sans-serif; font-size: 7pt; color: #b4500a; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; }
+  .prog { font-family: "Segoe UI", Arial, sans-serif; font-size: 7.5pt; color: #6b625a; text-align: right; line-height: 1.45; }
+  h1 { text-align: center; font-size: 23pt; margin: 1.5mm 0 0; letter-spacing: 1px; }
+  h1 span { color: #b4500a; }
+  .who { display: flex; justify-content: center; gap: 5mm; margin: 2.5mm 0 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; color: #4a423b; }
+  .who .f { display: flex; align-items: flex-end; gap: 2mm; }
+  .who .line { border-bottom: 0.3mm solid #6b625a; height: 5.5mm; }
+  .who .name .line { width: 72mm; } .who .cls .line { width: 22mm; } .who .roll .line { width: 16mm; }
+  .lead2 { text-align: center; font-size: 8.8pt; margin: 2mm 4mm 0; color: #4a423b; font-style: italic; }
+  .board { position: relative; width: 186mm; height: 207mm; margin: 5mm auto 0; }
+  .board svg.bg { position: absolute; inset: 0; width: 186mm; height: 207mm; }
+  .spot { position: absolute; width: 27mm; height: 27mm; margin: -13.5mm 0 0 -13.5mm; border-radius: 50%; background: #fffdf8;
+          border: 0.45mm dashed rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; box-shadow: 0 0.4mm 1mm rgba(0,0,0,.15); }
+  .spot.warm { border-radius: 3.5mm; background: #eaf2ec; border-color: rgba(40,90,60,.35); }   /* 1-4: before Bronze */
+  .spot svg { width: 16mm; height: 16mm; }
+  .spot svg path { fill: none; stroke: rgba(0,0,0,.15); stroke-width: 1.1; stroke-dasharray: 2 2; }
+  .spot i { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-family: "Segoe UI", Arial, sans-serif; font-style: normal; font-weight: 800; font-size: 11pt; color: rgba(0,0,0,.28); }
+  .pill { position: absolute; transform: translate(-50%,-50%); font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 7.5pt; letter-spacing: 1px;
+          color: #fff; background: #b4500a; border-radius: 3mm; padding: 1mm 3mm; white-space: nowrap; box-shadow: 0 0.3mm 0.8mm rgba(0,0,0,.2); }
+  .pill.finish { background: #2b2622; color: #f1d977; }
+  .pill.bronze { background: #fff3e2; color: #8a4a12; border: 0.35mm solid #a8642a; }
+  .up { position: absolute; transform: translate(-50%,-50%) rotate(-90deg); font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 5.8pt; letter-spacing: .6px;
+        color: #2b2622; background: #fff4c2; border: 0.3mm solid #b8901c; border-radius: 2mm; padding: .5mm 1.6mm; white-space: nowrap; }
+  .lab { position: absolute; transform: translate(-50%,-50%) rotate(-90deg); font-family: "Segoe UI", Arial, sans-serif; color: #fff; font-weight: 800; font-size: 9pt;
+         letter-spacing: 1.5px; white-space: nowrap; text-shadow: 0 0.3mm 0.6mm rgba(0,0,0,.3); }
+  .lab small { font-weight: 600; font-size: 7pt; letter-spacing: .5px; opacity: .95; }
+  .motto { text-align: center; font-size: 15pt; font-style: italic; color: #b4500a; margin: 7mm 0 0; letter-spacing: .3px; }
+  footer { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; font-family: "Segoe UI", Arial, sans-serif; font-size: 7.5pt; color: #4a423b; }
+  .sign { text-align: center; width: 44mm; }
+  .sign .line { border-bottom: 0.3mm solid #6b625a; height: 7mm; margin-bottom: 1mm; }
+  .how { max-width: 92mm; text-align: center; color: #6b625a; line-height: 1.4; }
+  .lvl { margin-top: 1mm; color: #2b2622; } .lvl span { margin-left: 2.5mm; font-weight: 700; }
+  .lvl i { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.35mm solid #4a3a08; border-radius: .6mm; background: #fffdf8; margin-right: 1mm; vertical-align: -.6mm; }
+</style>
+</head>
+<body>
+<div class="page"><div class="inner">
+  <header>
+    <div class="brand"><img src="igiver-logo.png" alt="">
+      <div><div class="t1">English Buddy</div><div class="t2">AI Powered · Office English</div></div></div>
+    <div class="prog">Programme: December 2026 – 15 May 2027<br>College: ______________________</div>
+  </header>
+  <h1>Certificate of <span>Effort</span></h1>
+  <div class="who">
+    <div class="f name"><span>Name</span><div class="line"></div></div>
+    <div class="f cls"><span>Class</span><div class="line"></div></div>
+    <div class="f roll"><span>Roll no.</span><div class="line"></div></div>
+  </div>
+  <p class="lead2">Climb the path! Earn a star for every week you practise on at least 4 days, plus a bonus star for each weekly award.</p>
+  <div class="board" id="board"></div>
+  <p class="motto">Be proud of your efforts in this journey.</p>
+  <footer>
+    <div class="sign"><div class="line"></div>Class teacher</div>
+    <div class="how">Stick each star in the next numbered circle.
+      <div class="lvl"><b>Level reached</b> (15 May):<br><span><i></i>Bronze</span><span><i></i>Silver</span><span><i></i>Gold</span></div></div>
+    <div class="sign"><div class="line"></div>Programme lead · iGiver.org</div>
+  </footer>
+</div></div>
+<script>
+  // Board coordinates in mm (origin top-left). 6 rows x 5 spots, winding bottom to top.
+  const W = 186, H = 207, ROWS = 6, COLS = 5, PITCH = 33, R = 16.5;
+  const xs = [28, 60.5, 93, 125.5, 158];
+  const rowY = r => H - 8 - 15 - r * PITCH;          // r = 0 (bottom) .. 5 (top)
+  const bands = [
+    { name: 'BRONZE', range: '5 – 10',  rows: [0, 1], g: ['#a8642a', '#cd7f32', '#e4a868'] },
+    { name: 'SILVER', range: '11 – 20', rows: [2, 3], g: ['#8d939a', '#b8bec4', '#dfe3e7'] },
+    { name: 'GOLD',   range: '21 – 30', rows: [4, 5], g: ['#b8901c', '#d4af37', '#f1d977'] },
+  ];
+  let svg = `<svg class="bg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><defs>`;
+  bands.forEach((b, i) => svg += `<linearGradient id="g${i}" x1="0" x2="1" y1="0" y2="0.3"><stop offset="0" stop-color="${b.g[0]}"/><stop offset=".5" stop-color="${b.g[1]}"/><stop offset="1" stop-color="${b.g[2]}"/></linearGradient>`);
+  svg += `</defs>`;
+  bands.forEach((b, i) => {
+    const top = rowY(b.rows[1]) - 16.5, bot = rowY(b.rows[0]) + 16.5;
+    svg += `<rect x="0" y="${top + 0.8}" width="${W}" height="${bot - top - 1.6}" rx="3" fill="url(#g${i})"/>`;
+  });
+  // the winding road
+  let d = `M ${xs[0]} ${H - 1} L ${xs[0]} ${rowY(0)}`;
+  for (let r = 0; r < ROWS; r++) {
+    const ltr = r % 2 === 0, y = rowY(r), xEnd = ltr ? xs[COLS - 1] : xs[0];
+    d += ` L ${xEnd} ${y}`;
+    if (r < ROWS - 1) d += ` A ${R} ${R} 0 0 ${ltr ? 0 : 1} ${xEnd} ${rowY(r + 1)}`;
+  }
+  svg += `<path d="${d}" fill="none" stroke="rgba(60,40,20,.55)" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round"/>`;
+  svg += `</svg>`;
+  const star = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z"/></svg>';
+  let html = svg, n = 1;
+  for (let r = 0; r < ROWS; r++) {
+    const order = r % 2 === 0 ? xs : [...xs].reverse();
+    order.forEach(x => { html += `<div class="spot${n <= 4 ? ' warm' : ''}" style="left:${x}mm;top:${rowY(r)}mm">${star}<i>${n++}</i></div>`; });
+  }
+  bands.forEach(b => {
+    const mid = (rowY(b.rows[0]) + rowY(b.rows[1])) / 2;
+    html += `<div class="lab" style="left:4.2mm;top:${mid}mm">${b.name} <small>${b.range}</small></div>`;
+  });
+  // level-up flags on the left-hand turns between bands (after 10 and after 20)
+  [[1, 'BRONZE DONE!'], [3, 'SILVER DONE!']].forEach(([r, t]) => {
+    html += `<div class="up" style="left:${xs[0] - R}mm;top:${(rowY(r) + rowY(r + 1)) / 2}mm">${t}</div>`;
+  });
+  html += `<div class="pill" style="left:${xs[0]}mm;top:${H - 3.2}mm">START HERE ▲</div>`;
+  // Bronze (and a final prize) starts at 5 stars
+  html += `<div class="pill bronze" style="left:${xs[4]}mm;top:${H - 3.2}mm">BRONZE STARTS ▲</div>`;
+  document.getElementById('board').innerHTML = html;
+</script>
+<style>.spot.got svg{width:22mm;height:22mm;filter:drop-shadow(0 .5mm .6mm rgba(0,0,0,.35))}.spot.got svg path{fill:#f2c233;stroke:#a77a06;stroke-width:.8;stroke-dasharray:none}.spot.got i{color:#7a5200;font-size:9pt;}
+input,.fillme{}</style>
+<script>window.fillStars=function(n){document.querySelectorAll('.spot').forEach(function(s,i){s.classList.toggle('got',i<n);});};</script>
+</body>
+</html>

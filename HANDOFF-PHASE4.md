@@ -113,6 +113,12 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
   guide two): student guide and staff guide, also shared as private claude.ai pages
   (student https://claude.ai/artifact/Q34jxbqwsgnf6yen6teE7j, staff
   https://claude.ai/artifact/UCpQCj3J6kcPYdzKDmvp1U). Keep them in step with any rule change.
+- **Student video** (20 Dec): `docs/video/English-Buddy-How-It-Works.mp4`, 2 min 12 s,
+  upright, Neerja's voice (Azure, key saved as a network secret on this environment),
+  owner's poster as opening and owner's road image as end screen. Source and remake steps
+  in `docs/video/src/README.md`. Keep its words in step with any rule change.
+- **Certificate** changed 20 Dec: Bronze label 5-10 with a "BRONZE STARTS" flag at circle 5;
+  spots 1-4 are pale green squares (before Bronze).
 - **Sets 2-5 review page** (private claude.ai page): https://claude.ai/artifact/5mk9WMHUaBvg829MNoDbe3.
   The approved spreadsheet is `docs/sentences/English-Buddy-Sentences-Sets-2-to-5.xlsx`.
 - **Certificate** (`docs/certificate/`, A4, 30 circles of 27 mm, 25 mm stickers).

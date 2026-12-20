@@ -1,0 +1,245 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root{ --o:#e8742a; --od:#b4500a; --ink:#2b2622; --cream:#fff8ee; --muted:#6b5f55; --good:#2f8a4e; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ width:1080px; height:1920px; overflow:hidden; background:var(--cream); font-family:Inter, "DejaVu Sans", sans-serif; color:var(--ink); }
+  .s{ position:absolute; inset:0; display:none; flex-direction:column; background:radial-gradient(1200px 900px at 50% 30%, #fff 0%, var(--cream) 60%, #fbe9d3 100%); }
+  .s.on{ display:flex; }
+  .top{ display:flex; align-items:center; gap:22px; padding:70px 70px 0; }
+  .top img{ width:96px; height:96px; border-radius:14px; }
+  .top b{ font-size:46px; font-weight:800; display:block; }
+  .top small{ font-size:24px; letter-spacing:4px; color:var(--od); font-weight:700; }
+  .stepno{ margin-left:auto; font-size:28px; font-weight:800; color:var(--od); background:#fde3cc; border-radius:40px; padding:10px 26px; }
+  .body{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 70px; gap:44px; text-align:center; }
+  h1{ font-size:86px; line-height:1.05; font-weight:900; letter-spacing:-1px; }
+  h1 em{ font-style:normal; color:var(--od); }
+  .sub{ font-size:44px; line-height:1.3; color:var(--muted); font-weight:600; }
+  .cap{ margin:0 50px 90px; background:var(--ink); color:#fff; border-radius:34px; padding:36px 44px; font-size:42px; line-height:1.35; font-weight:600; text-align:center; }
+  .badge{ width:330px; height:330px; border-radius:50%; background:linear-gradient(160deg,#ff9a4d,var(--od)); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 18px 40px rgba(180,80,10,.35); }
+  .badge b{ font-size:150px; font-weight:900; line-height:1; }
+  .badge span{ font-size:40px; font-weight:800; letter-spacing:3px; }
+  .cards{ display:flex; flex-direction:column; gap:22px; width:100%; }
+  .card{ background:#fff; border-radius:26px; padding:28px 34px; font-size:40px; font-weight:600; display:flex; align-items:center; gap:24px; box-shadow:0 6px 20px rgba(0,0,0,.08); text-align:left; }
+  .tick{ width:64px; height:64px; flex:none; border-radius:50%; background:var(--good); color:#fff; font-size:42px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .x{ background:#c8bfb6; }
+  .score{ width:430px; height:430px; border-radius:50%; background:conic-gradient(var(--good) 0 86%, #e8e1d9 86% 100%); display:flex; align-items:center; justify-content:center; }
+  .score div{ width:340px; height:340px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .score b{ font-size:140px; font-weight:900; color:var(--good); line-height:1; }
+  .score span{ font-size:40px; font-weight:800; color:var(--good); letter-spacing:2px; }
+  .row{ display:flex; gap:20px; justify-content:center; align-items:center; flex-wrap:wrap; }
+  .day{ width:116px; height:150px; border-radius:22px; background:#fff; box-shadow:0 6px 16px rgba(0,0,0,.08); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; font-size:32px; font-weight:800; }
+  .day i{ width:56px; height:56px; border-radius:50%; background:#e8e1d9; font-style:normal; color:#fff; font-size:36px; display:flex; align-items:center; justify-content:center; }
+  .day.y i{ background:var(--good); }
+  .arrow{ font-size:90px; color:var(--od); font-weight:900; line-height:1; }
+  .bigstar{ width:300px; height:300px; }
+  .cert{ width:560px; border-radius:16px; box-shadow:0 14px 40px rgba(0,0,0,.25); }
+  .aw{ display:flex; align-items:center; gap:30px; background:#fff; border-radius:28px; padding:30px 36px; box-shadow:0 6px 20px rgba(0,0,0,.08); text-align:left; width:100%; }
+  .aw .ic{ width:130px; height:130px; flex:none; border-radius:30px; display:flex; align-items:center; justify-content:center; }
+  .aw b{ font-size:48px; font-weight:900; display:block; }
+  .aw span{ font-size:36px; color:var(--muted); font-weight:600; }
+  .gift{ font-size:42px; font-weight:800; color:var(--od); background:#fde3cc; border-radius:50px; padding:18px 40px; }
+  .set{ width:100%; background:#fff; border-radius:28px; padding:34px 40px; box-shadow:0 6px 20px rgba(0,0,0,.08); text-align:left; }
+  .set b{ font-size:50px; font-weight:900; }
+  .bar{ height:46px; border-radius:30px; background:#eee5dc; margin:24px 0 14px; overflow:hidden; }
+  .bar i{ display:block; height:100%; width:80%; background:linear-gradient(90deg,#57b77a,var(--good)); }
+  .set span{ font-size:36px; color:var(--muted); font-weight:600; }
+  .set.new{ border:6px solid var(--o); }
+  .pod{ display:flex; align-items:flex-end; gap:24px; justify-content:center; width:100%; }
+  .pod div{ flex:1; border-radius:28px 28px 10px 10px; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:34px; gap:10px; box-shadow:0 10px 26px rgba(0,0,0,.18); }
+  .pod b{ font-size:50px; font-weight:900; letter-spacing:2px; }
+  .pod span{ font-size:36px; font-weight:700; }
+  .br{ height:330px; background:linear-gradient(180deg,#d89050,#a8642a); }
+  .si{ height:430px; background:linear-gradient(180deg,#c9ced3,#8d939a); }
+  .go{ height:540px; background:linear-gradient(180deg,#f1d977,#b8901c); }
+  .promise{ font-size:54px; font-weight:900; color:#fff; background:linear-gradient(90deg,var(--od),#e8742a); border-radius:30px; padding:30px 46px; box-shadow:0 12px 30px rgba(180,80,10,.35); }
+  /* opening */
+  #s1{ background:#f6e7cf; }
+  #s1 .hero{ width:1080px; height:1366px; object-fit:cover; object-position:top; display:block; }
+  #s1 .title{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:0 60px 40px; text-align:center; background:linear-gradient(180deg,#f6e7cf,#fbd9b0); }
+  #s1 .title b{ font-size:92px; font-weight:900; letter-spacing:-1px; }
+  #s1 .title b em{ font-style:normal; color:var(--od); }
+  #s1 .title span{ font-size:46px; font-weight:700; color:var(--muted); }
+  #s1 .title small{ font-size:30px; font-weight:700; letter-spacing:3px; color:var(--od); }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z" fill="#f2c233" stroke="#a77a06" stroke-width=".8" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<section class="s" id="s1">
+  <img class="hero" src="opening.jpg" alt="">
+  <div class="title"><small>iGIVER.ORG · ENGLISH BUDDY</small><b>English <em>Buddy</em></b><span>Points, stars and prizes</span></div>
+</section>
+
+<section class="s" id="s2">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>POINTS</small></div><div class="stepno">1 · Show up</div></div>
+  <div class="body">
+    <div class="badge"><b>10</b><span>POINTS</span></div>
+    <h1>Show up</h1>
+    <div class="cards">
+      <div class="card"><div class="tick">✓</div>Sentence one</div>
+      <div class="card"><div class="tick">✓</div>Sentence two</div>
+      <div class="card"><div class="tick">✓</div>Sentence three</div>
+    </div>
+    <div class="sub">3 different sentences in a day = a practice day</div>
+  </div>
+  <div class="cap">Read at least three different sentences in a day. That is a practice day: ten points.</div>
+</section>
+
+<section class="s" id="s3">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>POINTS</small></div><div class="stepno">2 · Pass</div></div>
+  <div class="body">
+    <div class="badge"><b>20</b><span>POINTS</span></div>
+    <h1>Pass a sentence</h1>
+    <div class="score"><div><b>8.6</b><span>PASSED ✓</span></div></div>
+    <div class="sub">AI check gives you <b style="color:var(--ink)">8 or more</b></div>
+  </div>
+  <div class="cap">Press the AI check. Score eight or more, and you pass the sentence: twenty points.</div>
+</section>
+
+<section class="s" id="s4">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>POINTS</small></div><div class="stepno">3 · Master</div></div>
+  <div class="body">
+    <div class="badge"><b style="font-size:120px">+30</b><span>POINTS</span></div>
+    <h1>Master it</h1>
+    <div class="cards">
+      <div class="card"><div class="tick">✓</div>Monday: passed</div>
+      <div class="card"><div class="tick">✓</div>Wednesday: passed again</div>
+      <div class="card" style="background:#fff3d6"><svg style="width:64px;height:64px;flex:none"><use href="#star"/></svg><b>Mastered!</b></div>
+    </div>
+  </div>
+  <div class="cap">Pass the same sentence again on a different day. You have mastered it: thirty more points.</div>
+</section>
+
+<section class="s" id="s5">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>DAILY LIMIT</small></div><div class="stepno">Each day</div></div>
+  <div class="body">
+    <h1>Up to <em>5 passes</em><br>a day</h1>
+    <div class="row">
+      <div class="tick" style="width:130px;height:130px;font-size:80px">✓</div><div class="tick" style="width:130px;height:130px;font-size:80px">✓</div><div class="tick" style="width:130px;height:130px;font-size:80px">✓</div><div class="tick" style="width:130px;height:130px;font-size:80px">✓</div><div class="tick" style="width:130px;height:130px;font-size:80px">✓</div>
+    </div>
+    <div class="card" style="font-size:44px"><div class="tick x" style="font-size:34px">7</div><span>Score below 8? <b>Try again.</b> It does not use up a pass.</span></div>
+  </div>
+  <div class="cap">You can pass up to five sentences a day. A try below eight does not use up a pass, so keep trying.</div>
+</section>
+
+<section class="s" id="s6">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>STARS</small></div><div class="stepno">Every week</div></div>
+  <div class="body" style="gap:36px">
+    <h1><em>4 practice days</em><br>= 1 star</h1>
+    <div class="row" style="gap:12px;flex-wrap:nowrap">
+      <div class="day y">Mon<i>✓</i></div><div class="day">Tue<i></i></div><div class="day y">Wed<i>✓</i></div><div class="day y">Thu<i>✓</i></div><div class="day">Fri<i></i></div><div class="day y">Sat<i>✓</i></div><div class="day">Sun<i></i></div>
+    </div>
+    <div class="row" style="gap:40px"><svg class="bigstar" style="width:220px;height:220px"><use href="#star"/></svg><div class="arrow">→</div><img class="cert" style="width:420px" src="cert_01.png"></div>
+  </div>
+  <div class="cap">Practise on 4 or more days, Monday to Sunday: you earn a star. Your teacher gives it to you on Monday. Stick it on your certificate.</div>
+</section>
+
+<section class="s" id="s7">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>WEEKLY AWARDS</small></div><div class="stepno">Every Monday</div></div>
+  <div class="body" style="gap:34px">
+    <h1>Monday <em>awards</em></h1>
+    <div class="aw"><div class="ic" style="background:#fde3cc"><svg viewBox="0 0 64 64" width="96" height="96"><path d="M18 8h28v14a14 14 0 0 1-28 0z" fill="#f2c233" stroke="#a77a06" stroke-width="2"/><path d="M18 12H8v4a10 10 0 0 0 10 10M46 12h10v4a10 10 0 0 1-10 10" fill="none" stroke="#a77a06" stroke-width="3"/><rect x="28" y="36" width="8" height="10" fill="#a77a06"/><rect x="20" y="46" width="24" height="8" rx="2" fill="#b4500a"/></svg></div><div><b>English Champion</b><span>Most points this week</span></div></div>
+    <div class="aw"><div class="ic" style="background:#dff1e5"><svg viewBox="0 0 64 64" width="96" height="96"><path d="M8 50 L26 32 L36 40 L56 16" fill="none" stroke="#2f8a4e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 14h16v16" fill="none" stroke="#2f8a4e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>Rising Star</b><span>Improves the most</span></div></div>
+    <div class="aw"><div class="ic" style="background:#e5e3fa"><svg viewBox="0 0 64 64" width="96" height="96"><rect x="8" y="8" width="48" height="48" rx="10" fill="#fff" stroke="#5b4fc4" stroke-width="4"/><circle cx="22" cy="22" r="5" fill="#5b4fc4"/><circle cx="42" cy="42" r="5" fill="#5b4fc4"/><circle cx="32" cy="32" r="5" fill="#5b4fc4"/><circle cx="42" cy="22" r="5" fill="#5b4fc4"/><circle cx="22" cy="42" r="5" fill="#5b4fc4"/></svg></div><div><b>Breakthrough Star</b><span>Lucky draw: earn a star this week, with 10 stars or fewer, and your name goes in. Win it once.</span></div></div>
+    <div class="gift">🎁 Small gift + 1 bonus star</div>
+  </div>
+  <div class="cap">Every Monday: a small gift and a bonus star. Breakthrough Star: earn a star this week with 10 stars or fewer, and your name goes in the draw.</div>
+</section>
+
+<section class="s" id="s8">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>SENTENCE SETS</small></div><div class="stepno">Level up</div></div>
+  <div class="body">
+    <h1>Unlock <em>new sets</em></h1>
+    <div class="set"><b>Set 1</b><div class="bar"><i></i></div><span>20 of 25 mastered ✓</span></div>
+    <div class="arrow">↓</div>
+    <div class="set new"><b>Set 2 is open! 🔓</b><div class="bar"><i style="width:0"></i></div><span>New, harder sentences</span></div>
+  </div>
+  <div class="cap">Master twenty of the twenty-five sentences in your set, and a new, harder set opens for you.</div>
+</section>
+
+<section class="s" id="s9">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>FINAL PRIZES</small></div><div class="stepno">15 May</div></div>
+  <div class="body" style="gap:40px">
+    <h1>Your stars decide<br>your <em>level</em></h1>
+    <div class="pod">
+      <div class="si"><b>SILVER</b><span>11 – 20 stars</span></div>
+      <div class="go"><b>GOLD</b><span>21+ stars</span></div>
+      <div class="br"><b>BRONZE</b><span>5 – 10 stars</span></div>
+    </div>
+    <div class="promise">Real prizes, of real value!</div>
+  </div>
+  <div class="cap">Every Silver and Gold student wins a prize, and so do the top ten in Bronze. You will not be disappointed!</div>
+</section>
+
+<section class="s" id="s10">
+  <div class="top"><img src="igiver-logo.png"><div><b>English Buddy</b><small>YOUR CERTIFICATE</small></div></div>
+  <div class="body" style="gap:40px">
+    <h1>Practise <em>4 days</em><br>every week</h1>
+    <img class="cert" id="c10" style="width:700px" src="cert_00.png">
+  </div>
+  <div class="cap">…and watch your certificate fill with stars!</div>
+</section>
+
+<section class="s" id="s11" style="background:#f6e7cf">
+  <svg viewBox="0 0 1080 1380" width="1080" height="1380" style="display:block">
+    <defs>
+      <radialGradient id="sun" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#f7b955"/><stop offset="1" stop-color="#e0702a"/></radialGradient>
+      <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9682a"/><stop offset="1" stop-color="#9c4a18"/></linearGradient>
+      <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a3a14"/><stop offset="1" stop-color="#5a2a0e"/></linearGradient>
+      <symbol id="st" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z" fill="#f2c233" stroke="#8a5a00" stroke-width=".9" stroke-linejoin="round"/></symbol>
+    </defs>
+    <rect width="1080" height="1380" fill="url(#sun)"/>
+    <g opacity=".22" fill="#fff">
+      <path d="M540 520 L1939 481 L1939 559Z"/><path d="M540 520 L1928 700 L1916 778Z"/><path d="M540 520 L1883 915 L1859 990Z"/><path d="M540 520 L1805 1121 L1769 1190Z"/><path d="M540 520 L1695 1311 L1649 1374Z"/><path d="M540 520 L1557 1482 L1502 1537Z"/><path d="M540 520 L1394 1629 L1331 1675Z"/><path d="M540 520 L1210 1749 L1141 1785Z"/><path d="M540 520 L1010 1839 L935 1863Z"/><path d="M540 520 L798 1896 L720 1908Z"/><path d="M540 520 L579 1919 L501 1919Z"/><path d="M540 520 L360 1908 L282 1896Z"/><path d="M540 520 L145 1863 L70 1839Z"/><path d="M540 520 L-61 1785 L-130 1749Z"/><path d="M540 520 L-251 1675 L-314 1629Z"/><path d="M540 520 L-422 1537 L-477 1482Z"/><path d="M540 520 L-569 1374 L-615 1311Z"/><path d="M540 520 L-689 1190 L-725 1121Z"/><path d="M540 520 L-779 990 L-803 915Z"/><path d="M540 520 L-836 778 L-848 700Z"/><path d="M540 520 L-859 559 L-859 481Z"/><path d="M540 520 L-848 340 L-836 262Z"/><path d="M540 520 L-803 125 L-779 50Z"/><path d="M540 520 L-725 -81 L-689 -150Z"/><path d="M540 520 L-615 -271 L-569 -334Z"/><path d="M540 520 L-477 -442 L-422 -497Z"/><path d="M540 520 L-314 -589 L-251 -635Z"/><path d="M540 520 L-130 -709 L-61 -745Z"/><path d="M540 520 L70 -799 L145 -823Z"/><path d="M540 520 L282 -856 L360 -868Z"/><path d="M540 520 L501 -879 L579 -879Z"/><path d="M540 520 L720 -868 L798 -856Z"/><path d="M540 520 L935 -823 L1010 -799Z"/><path d="M540 520 L1141 -745 L1210 -709Z"/><path d="M540 520 L1331 -635 L1394 -589Z"/><path d="M540 520 L1502 -497 L1557 -442Z"/><path d="M540 520 L1649 -334 L1695 -271Z"/><path d="M540 520 L1769 -150 L1805 -81Z"/><path d="M540 520 L1859 50 L1883 125Z"/><path d="M540 520 L1916 262 L1928 340Z"/>
+    </g>
+    <circle cx="540" cy="520" r="120" fill="#fff6d8" opacity=".9"/>
+    <!-- far hills -->
+    <path d="M0 900 C180 760 330 800 470 700 C560 640 600 600 640 610 C760 660 900 760 1080 720 L1080 1380 L0 1380Z" fill="url(#hill1)"/>
+    <!-- near hill with summit -->
+    <path d="M0 1120 C200 1010 330 980 430 860 C490 790 520 640 560 600 C600 640 640 780 700 860 C800 980 930 1020 1080 1060 L1080 1380 L0 1380Z" fill="url(#hill2)"/>
+    <!-- winding path with stars -->
+    <path d="M220 1380 C300 1280 640 1260 640 1160 C640 1060 400 1060 430 960 C455 880 600 860 560 760 C545 720 550 660 560 610" fill="none" stroke="#f6d9a8" stroke-width="26" stroke-linecap="round" opacity=".9"/>
+    <path d="M220 1380 C300 1280 640 1260 640 1160 C640 1060 400 1060 430 960 C455 880 600 860 560 760 C545 720 550 660 560 610" fill="none" stroke="#b4500a" stroke-width="5" stroke-dasharray="2 22" stroke-linecap="round"/>
+    <use href="#st" x="330" y="1265" width="60" height="60"/>
+    <use href="#st" x="600" y="1150" width="58" height="58"/>
+    <use href="#st" x="470" y="1045" width="54" height="54"/>
+    <use href="#st" x="445" y="925" width="50" height="50"/>
+    <use href="#st" x="560" y="815" width="46" height="46"/>
+    <use href="#st" x="530" y="700" width="42" height="42"/>
+    <!-- student at the summit, arms raised -->
+    <g transform="translate(560 600)">
+      <path d="M-26 -10 L26 -10 L40 -100 L-40 -100Z" fill="#c8331f"/>
+      <path d="M-26 -10 L-34 0 M26 -10 L34 0" stroke="#2b1a10" stroke-width="10" stroke-linecap="round"/>
+      <path d="M-30 -92 L-70 -175" stroke="#8a4f2a" stroke-width="14" stroke-linecap="round"/>
+      <path d="M30 -92 L72 -175" stroke="#8a4f2a" stroke-width="14" stroke-linecap="round"/>
+      <rect x="-14" y="-118" width="28" height="22" fill="#8a4f2a"/>
+      <circle cx="0" cy="-140" r="28" fill="#8a4f2a"/>
+      <path d="M-30 -142 C-30 -178 30 -178 30 -142 C30 -120 34 -96 20 -92 L20 -140 C10 -150 -10 -150 -20 -140 L-20 -92 C-34 -96 -30 -120 -30 -142Z" fill="#1d120b"/>
+      <path d="M-34 -100 L34 -100 L30 -60 L-30 -60Z" fill="#1f4b5a" opacity=".85"/>
+      <!-- certificate held high -->
+      <g transform="translate(72 -200) rotate(12)">
+        <rect x="-34" y="-26" width="68" height="50" rx="4" fill="#fffdf8" stroke="#b4500a" stroke-width="3"/>
+        <use href="#st" x="-14" y="-16" width="28" height="28"/>
+      </g>
+      <!-- flag -->
+      <path d="M-70 -175 L-70 -290" stroke="#5a2a0e" stroke-width="6"/>
+      <path d="M-70 -290 L10 -268 L-70 -246Z" fill="#f2c233" stroke="#8a5a00" stroke-width="2"/>
+    </g>
+    <!-- sparkles -->
+    <g fill="#fff8d0"><circle cx="380" cy="430" r="7"/><circle cx="720" cy="400" r="9"/><circle cx="800" cy="560" r="6"/><circle cx="290" cy="600" r="6"/><circle cx="660" cy="300" r="5"/></g>
+  </svg>
+  <div class="title" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:0 70px 60px;text-align:center;background:linear-gradient(180deg,#5a2a0e 0%,#3c1c09 100%);color:#fff">
+    <b style="font-family:Georgia,'DejaVu Serif',serif;font-style:italic;font-weight:700;font-size:64px;line-height:1.2;color:#fff3d6">Be proud of your efforts<br>in this journey!</b>
+    <div style="display:flex;align-items:center;gap:18px;font-size:32px;font-weight:700;letter-spacing:3px;color:#f6c27a"><img src="igiver-logo.png" style="width:64px;height:64px;border-radius:10px">iGIVER.ORG · ENGLISH BUDDY</div>
+  </div>
+</section>
+
+<script>
+  window.show = function (id, cert) {
+    document.querySelectorAll('.s').forEach(function (s) { s.classList.toggle('on', s.id === id); });
+    if (cert) document.getElementById('c10').src = cert;
+  };
+</script>
+</body></html>
