@@ -78,11 +78,11 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
 
 ## 5. Open work
 1. **Part 3, sentence bank: built and merged to `main` on 20 Dec 2026** (see `DEPLOY.md`,
-   "Sentence bank"; ask the owner whether it is deployed). Sets, up to 5 focus words,
+   "Sentence bank"; deployed by 20 Dec). Sets, up to 5 focus words,
    per-student unlock at 80% mastered, Open/Close set and Import on the Sentences tab,
-   free breath at commas in the phone score. **Sets 2-5 are drafted in `docs/sentences/`
-   but not imported**: they wait for the trainer's review and the owner's approval, then
-   import, make voice clips, Open Set 2. Next content job: draft Sets 6-12 (§8 ladder).
+   free breath at commas in the phone score. **Sets 2-5 approved by the owner on 20 Dec
+   2026, imported live and voiced (100 clips).** Check with the owner which sets are open
+   (Open Set buttons). Next content job: draft Sets 6-12 (§8 ladder).
    Note: everyone restarts Set 1 mastery under the new rules (since 21 Dec).
 2. **Two-week data check, due Mon 4 Jan 2027** (a scheduled reminder was set in the
    phase 3 session; it may not reach a new session, so raise it yourself). Ask the owner

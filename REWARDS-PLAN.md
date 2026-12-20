@@ -146,9 +146,10 @@ prizes do not change.
 **Drafts in the repo (`docs/sentences/`, not deployed, not in the app):**
 - `English-Buddy-Sample-Sentences.xlsx`: 12 samples, three per stage (owner accepted
   the difficulty).
-- `English-Buddy-Sentences-Sets-2-to-5.xlsx`: first draft of 100 sentences, **waiting
-  for the trainer's review and the owner's approval**. `sets-2-to-5-draft.txt` is the
-  same content as plain text (set | situation | sentence | focus word=meaning; ...).
+- `English-Buddy-Sentences-Sets-2-to-5.xlsx`: 100 sentences, **approved by the owner
+  on 20 Dec 2026** as drafted, then imported into the live app with voice clips.
+  `sets-2-to-5-draft.txt` is the same content as plain text (set | situation | sentence |
+  focus word=meaning; ...).
 
 **To check when this is built:**
 - The phone score takes points off for any pause over 0.4 seconds; longer sentences
@@ -195,8 +196,8 @@ more active weeks to qualify. See `DEPLOY.md`, "Final prizes on 15 May".
 **Part 3 (sentence bank)** built and tested locally on 20 Dec 2026: set numbers, up to 5
 focus words, per-student unlock at 80% mastered, Open/Close set on the Sentences tab,
 bulk import (spreadsheet paste or text lines), batched voice clips, set progress in the
-app, and a free breath at commas in the phone score. Sets 2-5 are not imported; they wait
-for the trainer's review and the owner's approval. See `DEPLOY.md`, "Sentence bank".
+app, and a free breath at commas in the phone score. Deployed. Sets 2-5 approved by the
+owner on 20 Dec 2026, imported, and 100 voice clips made. See `DEPLOY.md`, "Sentence bank".
 
 1. New points rules (section 3), with the 5-pass and 15-check daily limits and clear
    messages; failed checks not counted.
@@ -238,3 +239,4 @@ the three awards, read out all star earners, tick "Handed over".
 | 18 Dec 2026 | Practice day defined: midnight to midnight India time, 3+ different sentences, any score. Breakthrough Star: star earners with 10 stars or fewer; won once only; absent winner = draw again; reopens when all in the draw have won. |
 | 17 Dec 2026 | Azure is the single AI judge. Points restart from zero on 21 Dec; winners of the weeks ended 13 and 20 Dec stay recorded, staff-only. Scratch cards retired. Stars and weekly awards start when the build is live. |
 | 17 Dec 2026 | Sentence bank: 300 sentences, 12 sets of 25, next set opens at 80% mastered, four difficulty stages up to 14-16 words and 5 focus words; mixed situations; trainer then owner review. Challenge sentences dropped. Sets 2-5 drafted. |
+| 20 Dec 2026 | Owner approved all 100 sentences in Sets 2-5 as drafted (no trainer changes recorded). Imported live; 100 voice clips made. Next: draft Sets 6-12. |
