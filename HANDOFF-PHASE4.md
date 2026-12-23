@@ -1,6 +1,6 @@
 # Handoff: English Buddy, phase 4
 
-Written 20 Dec 2026 at the end of the phase 3 session (last updated 20 Dec, evening),
+Written 20 Dec 2026 at the end of the phase 3 session (last updated Wed 23 Dec 2026),
 for the next Claude session.
 **Read this first, then `REWARDS-PLAN.md` (the agreed rules), `DEPLOY.md` (what is live
 and how to check it) and `AI-ROADMAP.md`.** This file is not deployed.
@@ -59,6 +59,24 @@ New tables: `stars` (one row per sticker: kind W/C/R/B, handed_at, voided_at),
 Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_start`
 (set to 2026-12-21 on deploy), `stars_saved_for`, `final_at` (default 2027-05-15 23:59:59).
 
+## 0. Where things stand (23 Dec 2026)
+- New rules went live Mon 21 Dec. **Nothing has been reported back yet**: Claude has no
+  data since the 16 Dec CSV, and does not know how Monday went (points from zero, BMC
+  sign-ins, which sentence sets are open). Ask the owner.
+- **The owner is starting this session for an in-depth analysis of results so far**, with
+  a fresh export attached. Expected output: (1) short summary; (2) a one-page infographic
+  report **without names** (may be published as a private claude.ai page, like the 16 Dec
+  first-week report); (3) a **staff-only list with names**, one table per college, sorted
+  by who needs help most (name, roll no., practice days this week and last, on track for
+  a star, points, passed/mastered, current set, average AI score and trend, last practice
+  date, a one-line action for the teacher; never-started and stopped students at the top).
+  **The names list stays a file (xlsx or PDF in the scratchpad/working folder) for the
+  owner to pass on. Never publish it as a page or send names to any outside service.**
+- Only about 3 days of the new rules exist on 23 Dec, so before/after comparisons are
+  thin; say so. The planned two-week check (§5 item 2) is still due Mon 4 Jan.
+- Repo: everything on `main` (last commit before this update `2526e48`); nothing waiting
+  to deploy.
+
 ## 4. Live now (all deployed by the owner on 20 Dec 2026)
 - **Part 1, new points rules** (from Mon 21 Dec, points restarted from zero): 10 for a
   practice day (3+ different sentences), 20 to pass a sentence (Azure 8+), 30 more to
@@ -95,8 +113,9 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
    the approval in `REWARDS-PLAN.md` and the spreadsheet; the owner imports, makes voice
    clips and opens the sets. Longer sentences: watch the phone score's pause rule (a free
    breath only at commas). Ask the owner which sets are open now (unknown on 20 Dec).
-2. **Two-week data check, due Mon 4 Jan 2027** (a scheduled reminder was set in the
-   phase 3 session; it may not reach a new session, so raise it yourself). Ask the owner
+2. **Two-week data check, due Mon 4 Jan 2027** (a scheduled reminder fires on 4 Jan,
+   10:00 IST, into the phase 3 session only, not into yours: raise it yourself, or offer
+   to schedule your own reminder). Ask the owner
    for a fresh database export (same kind as the 16 Dec CSV). Report: practice days made
    of very short readings (< ~0.25 s per word), wasted AI checks (phone 7+ but Azure < 8),
    whether a minimum reading length is needed (option C), and a short summary of points,
@@ -123,7 +142,10 @@ Settings: `rules_v2_start` (default 2026-12-21), `rules_v2_applied`, `stars_star
   The approved spreadsheet is `docs/sentences/English-Buddy-Sentences-Sets-2-to-5.xlsx`.
 - **Certificate** (`docs/certificate/`, A4, 30 circles of 27 mm, 25 mm stickers).
 - First-week report and example journey pages exist only as claude.ai pages from the
-  phase 3 session.
+  phase 3 session (first-week report: https://claude.ai/artifact/JKV2hH9EtW1AUh56V6f5b1,
+  no names, infographics, good news highlighted; a good model for the new report).
+- The owner's status format: short sections (live, to do with dates, waiting on the owner,
+  not built, watch), tables where they help.
 - BMC interview ratings sheet was analysed (coarse bands, many blank forms); the owner
   said to ignore scores.
 
