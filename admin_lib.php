@@ -128,6 +128,18 @@ function pc_class_options($me) {
   $codes = pc_db()->query("SELECT DISTINCT class_code FROM students UNION SELECT DISTINCT class_code FROM staff_classes ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
   return array_values(array_filter($codes, 'strlen'));
 }
+/* Student numbers per class: lowercase class code => count. */
+function pc_class_counts() {
+  $out = [];
+  foreach (pc_db()->query("SELECT class_code, COUNT(*) n FROM students GROUP BY class_code") as $r) $out[strtolower($r['class_code'])] = (int)$r['n'];
+  return $out;
+}
+/* A typed code that already exists (in any letter case) becomes the existing one, so "mjc" never makes a second MJC. */
+function pc_class_canon($code, $options) {
+  foreach ($options as $o) if (strtolower($o) === strtolower($code)) return $o;
+  return $code;
+}
+function pc_n_students($n) { return $n . ' student' . ($n === 1 ? '' : 's'); }
 
 /* ---------------- forms ---------------- */
 function pc_csrf() {
@@ -226,6 +238,15 @@ function pc_page_start($title, $active, $me = null) {
   .btn.sm{ padding:6px 10px; font-size:12.5px; }
   .btn.link{ background:none; border:0; padding:0; color:var(--accent); font-weight:600; }
   form.inline{ display:inline; margin:0; }
+  .row > .f.full{ flex:1 1 100%; }
+  .ticks{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .tick{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:var(--r-sm); padding:9px 13px; font-size:14px; font-weight:600; cursor:pointer; }
+  .tick small{ font-weight:400; color:var(--dim); font-size:12px; }
+  .tick input{ width:17px; height:17px; margin:0; accent-color:var(--accent); }
+  .tick:hover, .tick:has(input:checked){ border-color:var(--accent); }
+  .tick:has(input:checked){ background:var(--accent-soft); }
+  .ticks input[type=text]{ width:170px; }
+  [hidden]{ display:none !important; }
   details.more > summary{ cursor:pointer; color:var(--accent); font-weight:600; font-size:14px; }
   .pill{ display:inline-block; font-size:11.5px; padding:2px 9px; border-radius:999px; background:var(--surface-2); color:var(--muted); font-weight:600; }
   .pill.on{ background:var(--good-soft); color:var(--good); }

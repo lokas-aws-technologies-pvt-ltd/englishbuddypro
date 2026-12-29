@@ -17,6 +17,7 @@ $pdo = pc_db();
 $isAdmin = pc_is_admin($me);
 
 const ROLL_RE = '/^[A-Za-z0-9._\/-]{1,40}$/';
+const NEW_CLASS = '__new__';   // the "+ New class" choice in the class drop-downs
 
 function clean_class($c) { return substr(trim((string)$c), 0, 40); }
 function clean_roll($r)  { return substr(trim((string)$r), 0, 40); }
@@ -25,6 +26,32 @@ function clean_name($n)  { return substr(trim(preg_replace('/\s+/', ' ', (string
 function back() {
   $q = array_filter(['class' => $_POST['back_class'] ?? $_GET['class'] ?? '']);
   pc_redirect('admin_studentadmin.php' . ($q ? '?' . http_build_query($q) : ''));
+}
+
+/* The class from the drop-down, or the typed code when "+ New class" is picked. */
+function posted_class($me) {
+  $c = (string)($_POST['class'] ?? '');
+  return pc_class_canon(clean_class($c === NEW_CLASS ? ($_POST['class_new'] ?? '') : $c), pc_class_options($me));
+}
+
+/* The roll number after the highest one in use. Classes numbered v1, v2... continue
+   the same way; where styles are mixed, the most common one wins. Gaps are not filled. */
+function next_roll($rolls) {
+  $styles = []; $used = [];
+  foreach ($rolls as $r) {
+    $used[strtolower($r)] = true;
+    if (!preg_match('/^(.*?)(\d{1,17})$/', $r, $m)) continue;
+    $k = strtolower($m[1]);
+    $s = $styles[$k] ?? ['n' => 0, 'max' => -1, 'prefix' => $m[1], 'width' => 0];
+    $s['n']++;
+    if ((int)$m[2] > $s['max']) { $s['max'] = (int)$m[2]; $s['prefix'] = $m[1]; $s['width'] = strlen($m[2]); }
+    $styles[$k] = $s;
+  }
+  if (!$styles) return $rolls ? '' : '1';
+  usort($styles, function ($a, $b) { return $b['n'] <=> $a['n']; });
+  $s = $styles[0]; $n = $s['max'];
+  do { $n++; $next = $s['prefix'] . str_pad((string)$n, $s['width'], '0', STR_PAD_LEFT); } while (isset($used[strtolower($next)]));
+  return $next;
 }
 
 /* Lines like "12, Priya Sharma", "12<TAB>Priya", "12 Priya". Header rows are skipped. */
@@ -51,11 +78,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $do = (string)($_POST['do'] ?? '');
 
   if (($do === 'add' || $do === 'bulk') && $isAdmin) {
-    $class = clean_class($_POST['class'] ?? '');
+    $class = posted_class($me);
     if ($class === '' || !pc_class_ok($me, $class)) { pc_flash('Pick a class first.', 'err'); back(); }
     if ($do === 'add') {
       $rows = [[clean_roll($_POST['roll'] ?? ''), clean_name($_POST['name'] ?? '')]]; $bad = [];
-      if (!preg_match(ROLL_RE, $rows[0][0])) { pc_flash('Roll number: letters, numbers, - / . _ only.', 'err'); back(); }
+      [$roll, $name] = $rows[0];
+      $_POST['back_class'] = $class;
+      $_SESSION['add_draft'] = ['class' => $class, 'name' => $name];   // refill the form if this does not go through
+      if (!preg_match(ROLL_RE, $roll)) { pc_flash('Roll number: letters, numbers, - / . _ only.', 'err'); back(); }
+      $ins = $pdo->prepare("INSERT IGNORE INTO students (class_code, roll_no, name, password) VALUES (?,?,?,?)");
+      $ins->execute([$class, $roll, $name !== '' ? $name : null, pc_make_password()]);
+      if (!$ins->rowCount()) {
+        $st = $pdo->prepare("SELECT name FROM students WHERE class_code=? AND roll_no=?"); $st->execute([$class, $roll]);
+        $who = (string)$st->fetchColumn();
+        pc_flash('Not added: roll ' . $roll . ' in ' . $class . ' is already taken' . ($who !== '' ? ' by ' . $who : '') . '. Use another roll number.', 'err');
+        back();
+      }
+      unset($_SESSION['add_draft']);
+      $_SESSION['just_added'] = (int)$pdo->lastInsertId();
+      pc_redirect('admin_studentadmin.php?' . http_build_query(['class' => $class]));
     } else {
       $text = (string)($_POST['list'] ?? '');
       if (!empty($_FILES['csv']['tmp_name']) && is_uploaded_file($_FILES['csv']['tmp_name'])) $text .= "\n" . file_get_contents($_FILES['csv']['tmp_name'], false, null, 0, 200000);
@@ -188,16 +229,32 @@ $mst = $pdo->prepare("SELECT COUNT(*) n, COALESCE(SUM(s.password IS NULL OR s.pa
 $mst->execute($mp);
 $cnt = $mst->fetch();
 $missingPw = (int)$cnt['missing'];
-$defaultClass = $pickClass !== '' ? $pickClass : ($classOptions[0] ?? '');
 
-function class_input($name, $options, $value, $id) {
-  // admins may type a new class code
-  return '<input type="text" id="' . $id . '" name="' . $name . '" list="classlist" required maxlength="40" value="' . h($value) . '" placeholder="e.g. 7B">';
+/* for the add forms (admin only) */
+$draft = $_SESSION['add_draft'] ?? null; $justId = (int)($_SESSION['just_added'] ?? 0); $just = null;
+unset($_SESSION['add_draft'], $_SESSION['just_added']);
+$classCounts = []; $nextRolls = [];
+if ($isAdmin) {
+  $byClass = [];
+  foreach ($pdo->query("SELECT class_code, roll_no FROM students") as $r) $byClass[strtolower($r['class_code'])][] = $r['roll_no'];
+  foreach ($byClass as $k => $rolls) { $classCounts[$k] = count($rolls); $nextRolls[$k] = next_roll($rolls); }
+  if ($justId) { $st = $pdo->prepare("SELECT id, class_code, roll_no, name, password FROM students WHERE id=?"); $st->execute([$justId]); $just = $st->fetch() ?: null; }
+}
+$addClass = $draft['class'] ?? $pickClass;
+$addNew = !$classOptions || ($addClass !== '' && !in_array($addClass, $classOptions, true));   // a new code that has no students yet
+$addRoll = $addClass !== '' ? ($nextRolls[strtolower($addClass)] ?? '1') : '';
+
+/* Class drop-down, with "+ New class" at the end that opens a box for the new code. */
+function class_picker($id, $options, $counts, $value, $isNew) {
+  $o = '<option value="">Choose a class</option>';
+  foreach ($options as $c) $o .= '<option value="' . h($c) . '"' . (!$isNew && $c === $value ? ' selected' : '') . '>' . h($c) . ' (' . pc_n_students($counts[strtolower($c)] ?? 0) . ')</option>';
+  $o .= '<option value="' . NEW_CLASS . '"' . ($isNew ? ' selected' : '') . '>+ New class…</option>';
+  return '<div class="f s" style="flex-basis:190px"><label class="fl" for="' . $id . '">Class</label><select id="' . $id . '" name="class" required data-classpick>' . $o . '</select></div>'
+       . '<div class="f s" style="flex-basis:130px"' . ($isNew ? '' : ' hidden') . '><label class="fl" for="' . $id . '_new">New class code</label><input type="text" id="' . $id . '_new" name="class_new" maxlength="40" placeholder="e.g. 7B" value="' . ($isNew ? h($value) : '') . '"' . ($isNew ? ' required' : '') . '></div>';
 }
 
 pc_page_start('Student admin', 'stuadmin', $me);
 ?>
-<datalist id="classlist"><?php foreach ($classOptions as $c): ?><option value="<?= h($c) ?>"><?php endforeach; ?></datalist>
 <div class="stack">
 
 <?php if ($isAdmin): ?>
@@ -223,21 +280,28 @@ pc_page_start('Student admin', 'stuadmin', $me);
     </div>
   </div>
 
+  <div id="add">
+  <?php if ($just): ?>
+  <div class="flash ok"><b><?= h($just['name'] ?: 'Student') ?></b> added to <b><?= h($just['class_code']) ?></b>, roll <?= h($just['roll_no']) ?>.
+    Password <b style="font-family:var(--mono)"><?= h($just['password']) ?></b> ·
+    <a href="admin_studentadmin.php?print=1&amp;class=<?= h(rawurlencode($just['class_code'])) ?>&amp;id=<?= (int)$just['id'] ?>" target="_blank" rel="noopener">Print slip</a></div>
+  <?php endif; ?>
   <div class="card">
-    <div class="section-t">Add students</div>
-    <form method="post" class="row">
+    <div class="section-t">Add a student</div>
+    <form method="post" class="row" autocomplete="off">
       <?= pc_csrf_field() ?><input type="hidden" name="do" value="add">
-      <div class="f s"><label class="fl" for="a_class">Class</label><?= class_input('class', $classOptions, $defaultClass, 'a_class') ?></div>
-      <div class="f s"><label class="fl" for="a_roll">Roll no.</label><input type="text" id="a_roll" name="roll" required maxlength="40"></div>
-      <div class="f"><label class="fl" for="a_name">Name</label><input type="text" id="a_name" name="name" maxlength="80" placeholder="e.g. Priya Sharma"></div>
+      <?= class_picker('a_class', $classOptions, $classCounts, $addClass, $addNew) ?>
+      <div class="f"><label class="fl" for="a_name">Name</label><input type="text" id="a_name" name="name" maxlength="80" placeholder="e.g. Priya Sharma" value="<?= h($draft['name'] ?? '') ?>"></div>
+      <div class="f s" style="flex-basis:120px"><label class="fl" for="a_roll">Roll no.</label><input type="text" id="a_roll" name="roll" required maxlength="40" value="<?= h($addRoll) ?>"></div>
       <div><button class="btn primary" type="submit">Add</button></div>
     </form>
+    <p class="hint" style="margin:8px 0 0">The next free roll number is filled in for you. You can change it.</p>
     <details class="more" style="margin-top:14px">
       <summary>Add a whole class at once</summary>
       <form method="post" enctype="multipart/form-data" style="margin-top:12px">
         <?= pc_csrf_field() ?><input type="hidden" name="do" value="bulk">
         <div class="row">
-          <div class="f s"><label class="fl" for="b_class">Class</label><?= class_input('class', $classOptions, $defaultClass, 'b_class') ?></div>
+          <?= class_picker('b_class', $classOptions, $classCounts, $addClass, $addNew) ?>
           <div class="f"><label class="fl" for="b_csv">Or upload a CSV file (roll, name)</label><input type="file" id="b_csv" name="csv" accept=".csv,.txt,text/csv,text/plain"></div>
         </div>
         <label class="fl" for="b_list" style="margin-top:10px">Paste one student per line: roll number, then name</label>
@@ -249,6 +313,31 @@ pc_page_start('Student admin', 'stuadmin', $me);
       </form>
     </details>
   </div>
+  </div>
+  <script>
+  (function () {
+    var NEW = <?= json_encode(NEW_CLASS) ?>, next = <?= json_encode((object)$nextRolls, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    var roll = document.getElementById('a_roll'), filled = roll.value;
+    <?php if ($just): ?>document.getElementById('add').scrollIntoView({ block: 'center' }); document.getElementById('a_name').focus({ preventScroll: true });   // ready for the next student
+    <?php endif; ?>
+    function fillRoll(code) {   // never overwrites a roll number typed by hand
+      if (roll.value !== '' && roll.value !== filled) return;
+      code = code.trim().toLowerCase();
+      filled = code === '' ? '' : (Object.prototype.hasOwnProperty.call(next, code) ? next[code] : '1');
+      roll.value = filled;
+    }
+    document.querySelectorAll('select[data-classpick]').forEach(function (sel) {
+      var box = document.getElementById(sel.id + '_new');
+      function changed() {
+        var isNew = sel.value === NEW;
+        box.parentNode.hidden = !isNew; box.required = isNew;
+        if (sel.id === 'a_class') fillRoll(isNew ? box.value : sel.value);
+      }
+      sel.addEventListener('change', function () { changed(); if (sel.value === NEW) box.focus(); });
+      box.addEventListener('input', changed);
+    });
+  })();
+  </script>
 <?php endif; ?>
 
 <?php if (!$isAdmin && !$classOptions): ?>
