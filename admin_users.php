@@ -13,10 +13,24 @@ $me  = pc_require_login();
 $pdo = pc_db();
 $isAdmin = pc_is_admin($me);
 
-function parse_classes($text) {
-  $out = [];
-  foreach (preg_split('/[\s,;]+/', (string)$text) as $c) { $c = substr(trim($c), 0, 40); if ($c !== '') $out[strtolower($c)] = $c; }
+/* The ticked classes, plus a new code if one was typed. */
+function posted_classes($me) {
+  $options = pc_class_options($me); $out = [];
+  $picked = $_POST['classes'] ?? [];
+  if (!is_array($picked)) $picked = preg_split('/[\s,;]+/', (string)$picked);   // a page opened before the tick boxes existed
+  foreach (array_merge($picked, preg_split('/[,;]+/', (string)($_POST['class_new'] ?? ''))) as $c) {
+    $c = pc_class_canon(substr(trim((string)$c), 0, 40), $options);
+    if ($c !== '') $out[strtolower($c)] = $c;
+  }
   return array_values($out);
+}
+/* Tick boxes for a teacher's classes; the script below swaps them for a note when the role is Admin. */
+function class_ticks($id, $options, $counts, $ticked, $role) {
+  $ticked = array_map('strtolower', $ticked); $admin = $role === 'admin';
+  $o = '<div class="f full" data-teacher' . ($admin ? ' hidden' : '') . '><span class="hint" style="display:block;margin-bottom:5px">Classes this teacher can see (tick one or more)</span><div class="ticks">';
+  foreach ($options as $c) $o .= '<label class="tick"><input type="checkbox" name="classes[]" value="' . h($c) . '"' . (in_array(strtolower($c), $ticked, true) ? ' checked' : '') . '>' . h($c) . ' <small>' . pc_n_students($counts[strtolower($c)] ?? 0) . '</small></label>';
+  $o .= '<button class="btn" type="button" data-newclass="' . $id . '">+ New class</button><input type="text" id="' . $id . '" name="class_new" maxlength="40" placeholder="New class code" aria-label="New class code" hidden></div></div>';
+  return $o . '<div class="f full hint" data-admin' . ($admin ? '' : ' hidden') . '>An admin sees every class, so there is nothing to tick.</div>';
 }
 function set_classes($pdo, $id, $codes) {
   $pdo->prepare("DELETE FROM staff_classes WHERE staff_id=?")->execute([$id]);
@@ -57,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
       $pdo->prepare("INSERT INTO staff (username, name, pass_hash, role) VALUES (?,?,?,?)")->execute([$user, $name ?: null, password_hash($pass, PASSWORD_DEFAULT), $role]);
       $id = (int)$pdo->lastInsertId();
-      if ($role === 'teacher') set_classes($pdo, $id, parse_classes($_POST['classes'] ?? ''));
+      if ($role === 'teacher') set_classes($pdo, $id, posted_classes($me));
       pc_flash('Login created. Username: ' . $user . ' · Password: ' . $pass . ' (share it privately; they can change it under My account).');
     } catch (PDOException $e) { pc_flash('That username is taken.', 'err'); }
     pc_redirect('admin_users.php');
@@ -71,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = ($_POST['role'] ?? '') === 'admin' ? 'admin' : 'teacher';
     if ($u['role'] === 'admin' && $role !== 'admin' && admin_count($pdo) <= 1) { pc_flash('Keep at least one admin.', 'err'); pc_redirect('admin_users.php'); }
     $pdo->prepare("UPDATE staff SET name=?, role=? WHERE id=?")->execute([substr(trim((string)$_POST['name']), 0, 80) ?: null, $role, $id]);
-    set_classes($pdo, $id, $role === 'teacher' ? parse_classes($_POST['classes'] ?? '') : []);
+    set_classes($pdo, $id, $role === 'teacher' ? posted_classes($me) : []);
     pc_flash('Saved ' . $u['username'] . '.');
   } elseif ($do === 'reset') {
     $pass = temp_password();
@@ -94,6 +108,10 @@ if ($isAdmin) {
                         GROUP BY s.id ORDER BY s.role, s.username")->fetchAll();
 }
 $editId = (int)($_GET['edit'] ?? 0);
+$classOptions = $isAdmin ? pc_class_options($me) : [];
+$classCounts = $isAdmin ? pc_class_counts() : [];
+$editTicked = [];
+if ($isAdmin && $editId) { $st = $pdo->prepare("SELECT class_code FROM staff_classes WHERE staff_id=?"); $st->execute([$editId]); $editTicked = $st->fetchAll(PDO::FETCH_COLUMN); }
 
 pc_page_start($isAdmin ? 'Logins' : 'My account', 'users', $me);
 ?>
@@ -110,8 +128,8 @@ pc_page_start($isAdmin ? 'Logins' : 'My account', 'users', $me);
           <form method="post" class="row">
             <?= pc_csrf_field() ?><input type="hidden" name="do" value="edit"><input type="hidden" name="id" value="<?= (int)$u['id'] ?>">
             <div class="f"><label class="fl">Name</label><input type="text" name="name" maxlength="80" value="<?= h($u['name']) ?>"></div>
-            <div class="f s"><label class="fl">Role</label><select name="role"><option value="teacher"<?= $u['role'] === 'teacher' ? ' selected' : '' ?>>Teacher</option><option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Admin</option></select></div>
-            <div class="f"><label class="fl">Class codes (teachers)</label><input type="text" name="classes" value="<?= h($u['classes']) ?>" placeholder="e.g. 7B, 8A"></div>
+            <div class="f s"><label class="fl">Role</label><select name="role" data-role><option value="teacher"<?= $u['role'] === 'teacher' ? ' selected' : '' ?>>Teacher</option><option value="admin"<?= $u['role'] === 'admin' ? ' selected' : '' ?>>Admin</option></select></div>
+            <?= class_ticks('e_new', $classOptions, $classCounts, $editTicked, $u['role']) ?>
             <div><button class="btn primary" type="submit">Save</button> <a class="btn" href="admin_users.php">Cancel</a></div>
           </form>
         </td></tr>
@@ -141,13 +159,26 @@ pc_page_start($isAdmin ? 'Logins' : 'My account', 'users', $me);
       <?= pc_csrf_field() ?><input type="hidden" name="do" value="create">
       <div class="f"><label class="fl" for="c_name">Name</label><input type="text" id="c_name" name="name" maxlength="80" placeholder="e.g. Mrs Rao"></div>
       <div class="f s" style="flex-basis:150px"><label class="fl" for="c_user">Username</label><input type="text" id="c_user" name="username" required pattern="[A-Za-z0-9._-]{3,40}" placeholder="e.g. rao"></div>
-      <div class="f s"><label class="fl" for="c_role">Role</label><select id="c_role" name="role"><option value="teacher">Teacher</option><option value="admin">Admin</option></select></div>
-      <div class="f"><label class="fl" for="c_classes">Class codes (teachers)</label><input type="text" id="c_classes" name="classes" placeholder="e.g. 7B, 8A"></div>
+      <div class="f s"><label class="fl" for="c_role">Role</label><select id="c_role" name="role" data-role><option value="teacher">Teacher</option><option value="admin">Admin</option></select></div>
       <div class="f s" style="flex-basis:150px"><label class="fl" for="c_pass">Password</label><input type="text" id="c_pass" name="password" placeholder="blank = make one"></div>
+      <?= class_ticks('c_new', $classOptions, $classCounts, [], 'teacher') ?>
       <div><button class="btn primary" type="submit">Add login</button></div>
     </form>
-    <p class="hint" style="margin-top:8px">The password is shown once after you add the login. Teachers see only the classes listed here.</p>
+    <p class="hint" style="margin-top:8px">The password is shown once after you add the login. Teachers see only the classes ticked here.</p>
   </div>
+  <script>
+  document.querySelectorAll('select[data-role]').forEach(function (sel) {
+    function show() {
+      var admin = sel.value === 'admin';
+      sel.form.querySelector('[data-teacher]').hidden = admin;
+      sel.form.querySelector('[data-admin]').hidden = !admin;
+    }
+    sel.addEventListener('change', show); show();
+  });
+  document.querySelectorAll('[data-newclass]').forEach(function (b) {
+    b.addEventListener('click', function () { var box = document.getElementById(b.dataset.newclass); b.hidden = true; box.hidden = false; box.focus(); });
+  });
+  </script>
 <?php endif; ?>
 
   <div class="card" style="max-width:520px">
